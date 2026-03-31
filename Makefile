@@ -8,7 +8,7 @@ DOCKER_RUN=docker run --rm -v $(PWD):/app -w /app $(IMAGE_NAME)
 DOCKER_RUN_TTY=docker run --rm -it -v $(PWD):/app -w /app $(IMAGE_NAME)
 
 # ===== 進入點 =====
-all: staticcheck format build
+all: staticcheck format test build
 
 # ===== 開發環境管理 =====
 
@@ -35,9 +35,13 @@ run:
 	@echo "透過 Docker 執行程式..."
 	$(DOCKER_RUN) ./$(BINARY_NAME)
 
-test-golden:
-	@echo "執行 golden tests..."
-	$(DOCKER_RUN) go test ./tests -v
+test:
+	@echo "透過 Docker 執行測試..."
+	$(DOCKER_RUN) go test ./test/... -v
+
+testcases:
+	@echo "透過 Docker 檢查 testcase mismatch..."
+	$(DOCKER_RUN) go test -tags testcases ./test/... -run TestTestcasesReportMismatch -v
 # ===== 檢查與測試 (Check & Testing) =====
 
 staticcheck:
@@ -59,4 +63,4 @@ clean:
 	$(DOCKER_RUN) go clean
 	rm -f $(BINARY_NAME)
 
-.PHONY: all build run test tidy clean staticcheck shell docker-build format docker-clean
+.PHONY: all build run test testcases tidy clean staticcheck shell docker-build format docker-clean
