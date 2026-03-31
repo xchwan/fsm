@@ -1,5 +1,5 @@
-# 使用官方 Go 1.22.5 鏡像
-FROM golang:1.24-bookworm
+# 使用官方 Go 1.25 鏡像
+FROM golang:1.25-bookworm
 
 # 設定工作目錄
 WORKDIR /app

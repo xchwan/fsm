@@ -1,10 +1,11 @@
 # ===== 專案變數 =====
 BINARY_NAME=myapp
-MAIN_PATH=./cmd/rpg/main.go
+MAIN_PATH=./cmd/main/main.go
 IMAGE_NAME=my-go-app-dev
 
 # Docker 執行命令共用參數
-DOCKER_RUN=docker run --rm -it -v $(PWD):/app -w /app $(IMAGE_NAME)
+DOCKER_RUN=docker run --rm -v $(PWD):/app -w /app $(IMAGE_NAME)
+DOCKER_RUN_TTY=docker run --rm -it -v $(PWD):/app -w /app $(IMAGE_NAME)
 
 # ===== 進入點 =====
 all: staticcheck format build
@@ -22,7 +23,7 @@ docker-clean:
 
 # 進入容器互動介面
 shell:
-	$(DOCKER_RUN) /bin/bash
+	$(DOCKER_RUN_TTY) /bin/bash
 
 # ===== 編譯與執行 =====
 
