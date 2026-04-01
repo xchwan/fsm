@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/waterball/fsm/internal/platform"
+	"github.com/xchwan/fsm/internal/platform"
 )
 
 const BotID = "bot"

@@ -3,7 +3,7 @@ package platform
 import (
 	"errors"
 
-	"github.com/waterball/fsm/internal/fsm"
+	"github.com/xchwan/fsm/internal/fsm"
 )
 
 var (

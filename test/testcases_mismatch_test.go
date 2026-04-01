@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waterball/fsm/internal/paser"
+	"github.com/xchwan/fsm/internal/paser"
 )
 
 func TestTestcasesReportMismatch(t *testing.T) {

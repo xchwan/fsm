@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/waterball/fsm/internal/bot"
-	"github.com/waterball/fsm/internal/platform"
+	"github.com/xchwan/fsm/internal/bot"
+	"github.com/xchwan/fsm/internal/platform"
 )
 
 type Runner struct {

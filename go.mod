@@ -1,3 +1,3 @@
-module github.com/waterball/fsm
+module github.com/xchwan/fsm
 
 go 1.24
