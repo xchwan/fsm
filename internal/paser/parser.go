@@ -8,16 +8,14 @@ import (
 	"os"
 	"strconv"
 	"strings"
-)
 
-type Event interface {
-	Name() string
-}
+	"github.com/xchwan/fsm/internal/event"
+)
 
 type InputLine struct {
 	LineNo int
 	Raw    string
-	Event  Event
+	Event  event.Event
 }
 
 type OutputLine struct {
@@ -42,101 +40,13 @@ func (m OutputMismatch) Error() string {
 	}
 }
 
-type StartedEvent struct {
-	Time  string `json:"time"`
-	Quota int    `json:"quota"`
-}
-
-func (e StartedEvent) Name() string {
-	return "started"
-}
-
-type LoginEvent struct {
-	UserID  string `json:"userId"`
-	IsAdmin bool   `json:"isAdmin"`
-}
-
-func (e LoginEvent) Name() string {
-	return "login"
-}
-
-type LogoutEvent struct {
-	UserID string `json:"userId"`
-}
-
-func (e LogoutEvent) Name() string {
-	return "logout"
-}
-
-type EndEvent struct{}
-
-func (e EndEvent) Name() string {
-	return "end"
-}
-
-type MessageEvent struct {
-	AuthorID string   `json:"authorId"`
-	Content  string   `json:"content"`
-	Tags     []string `json:"tags"`
-}
-
-func (e MessageEvent) Name() string {
-	return "new message"
-}
-
-type PostEvent struct {
-	ID       string   `json:"id"`
-	AuthorID string   `json:"authorId"`
-	Title    string   `json:"title"`
-	Content  string   `json:"content"`
-	Tags     []string `json:"tags"`
-}
-
-func (e PostEvent) Name() string {
-	return "new post"
-}
-
-type ElapsedEvent struct {
-	Amount int
-	Unit   string
-}
-
-func (e ElapsedEvent) Name() string {
-	return "elapsed"
-}
-
-type GoBroadcastingEvent struct {
-	SpeakerID string `json:"speakerId"`
-}
-
-func (e GoBroadcastingEvent) Name() string {
-	return "go broadcasting"
-}
-
-type StopBroadcastingEvent struct {
-	SpeakerID string `json:"speakerId"`
-}
-
-func (e StopBroadcastingEvent) Name() string {
-	return "stop broadcasting"
-}
-
-type SpeakEvent struct {
-	SpeakerID string `json:"speakerId"`
-	Content   string `json:"content"`
-}
-
-func (e SpeakEvent) Name() string {
-	return "speak"
-}
-
-func Parse(r io.Reader) ([]Event, error) {
+func Parse(r io.Reader) ([]event.Event, error) {
 	input, err := ParseInput(r)
 	if err != nil {
 		return nil, err
 	}
 
-	events := make([]Event, 0, len(input))
+	events := make([]event.Event, 0, len(input))
 	for _, line := range input {
 		events = append(events, line.Event)
 	}
@@ -251,9 +161,9 @@ func CompareOutput(expected []OutputLine, actual []string) error {
 	return nil
 }
 
-func parseLine(line string) (Event, error) {
+func parseLine(line string) (event.Event, error) {
 	if line == "[end]" {
-		return EndEvent{}, nil
+		return event.End{}, nil
 	}
 
 	if !strings.HasPrefix(line, "[") {
@@ -274,53 +184,53 @@ func parseLine(line string) (Event, error) {
 
 	switch name {
 	case "started":
-		var event StartedEvent
-		if err := decodePayload(payload, &event); err != nil {
+		var e event.Started
+		if err := decodePayload(payload, &e); err != nil {
 			return nil, fmt.Errorf("parse started event: %w", err)
 		}
-		return event, nil
+		return e, nil
 	case "login":
-		var event LoginEvent
-		if err := decodePayload(payload, &event); err != nil {
+		var e event.Login
+		if err := decodePayload(payload, &e); err != nil {
 			return nil, fmt.Errorf("parse login event: %w", err)
 		}
-		return event, nil
+		return e, nil
 	case "logout":
-		var event LogoutEvent
-		if err := decodePayload(payload, &event); err != nil {
+		var e event.Logout
+		if err := decodePayload(payload, &e); err != nil {
 			return nil, fmt.Errorf("parse logout event: %w", err)
 		}
-		return event, nil
+		return e, nil
 	case "new message":
-		var event MessageEvent
-		if err := decodePayload(payload, &event); err != nil {
+		var e event.Message
+		if err := decodePayload(payload, &e); err != nil {
 			return nil, fmt.Errorf("parse new message event: %w", err)
 		}
-		return event, nil
+		return e, nil
 	case "new post":
-		var event PostEvent
-		if err := decodePayload(payload, &event); err != nil {
+		var e event.Post
+		if err := decodePayload(payload, &e); err != nil {
 			return nil, fmt.Errorf("parse new post event: %w", err)
 		}
-		return event, nil
+		return e, nil
 	case "go broadcasting":
-		var event GoBroadcastingEvent
-		if err := decodePayload(payload, &event); err != nil {
+		var e event.GoBroadcasting
+		if err := decodePayload(payload, &e); err != nil {
 			return nil, fmt.Errorf("parse go broadcasting event: %w", err)
 		}
-		return event, nil
+		return e, nil
 	case "stop broadcasting":
-		var event StopBroadcastingEvent
-		if err := decodePayload(payload, &event); err != nil {
+		var e event.StopBroadcasting
+		if err := decodePayload(payload, &e); err != nil {
 			return nil, fmt.Errorf("parse stop broadcasting event: %w", err)
 		}
-		return event, nil
+		return e, nil
 	case "speak":
-		var event SpeakEvent
-		if err := decodePayload(payload, &event); err != nil {
+		var e event.Speak
+		if err := decodePayload(payload, &e); err != nil {
 			return nil, fmt.Errorf("parse speak event: %w", err)
 		}
-		return event, nil
+		return e, nil
 	default:
 		return nil, fmt.Errorf("unsupported event %q", name)
 	}
@@ -334,7 +244,7 @@ func decodePayload(payload string, target any) error {
 	return json.Unmarshal([]byte(payload), target)
 }
 
-func parseElapsedEvent(name string) (Event, error) {
+func parseElapsedEvent(name string) (event.Event, error) {
 	parts := strings.Split(name, " ")
 	if len(parts) != 3 || parts[2] != "elapsed" {
 		return nil, fmt.Errorf("invalid elapsed event %q", name)
@@ -345,7 +255,7 @@ func parseElapsedEvent(name string) (Event, error) {
 		return nil, fmt.Errorf("invalid elapsed amount %q", parts[0])
 	}
 
-	return ElapsedEvent{
+	return event.Elapsed{
 		Amount: amount,
 		Unit:   parts[1],
 	}, nil

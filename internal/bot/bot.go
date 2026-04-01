@@ -217,6 +217,14 @@ func (b *Bot) winnerAnnouncement() string {
 	return fmt.Sprintf("The winner is %s", winner)
 }
 
+func (b *Bot) OnlineCount() int {
+	return b.onlineCount()
+}
+
+func (b *Bot) BroadcastActive() bool {
+	return b.platform.Broadcast().ActiveSpeaker() != ""
+}
+
 func (b *Bot) onlineCount() int {
 	return b.platform.LoggedInCount() + 1
 }

@@ -1,6 +1,9 @@
 package bot
 
-import "github.com/xchwan/fsm/internal/fsm"
+import (
+	"github.com/xchwan/fsm/internal/fsm"
+	"github.com/xchwan/fsm/internal/guard"
+)
 
 type stateID string
 
@@ -66,16 +69,16 @@ func (r *stateRegistry) addHandler(id stateID, handler stateHandler) {
 	r.bot.handlers[id] = handler
 }
 
-func (r *stateRegistry) addTransition(from stateID, event botEventType, to stateID, guard func(*Bot) bool) {
+func (r *stateRegistry) addTransition(from stateID, event botEventType, to stateID, condition guard.Guard) {
 	r.transitions = append(r.transitions, fsm.Transition{
 		From:  r.bot.state(from),
 		Event: fsm.EventType(event),
 		To:    r.bot.state(to),
 		Guard: func(_ any) bool {
-			if guard == nil {
+			if condition == nil {
 				return true
 			}
-			return guard(r.bot)
+			return condition.Allow(r.bot)
 		},
 	})
 }

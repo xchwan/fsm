@@ -5,6 +5,8 @@ import (
 	"io"
 
 	"github.com/xchwan/fsm/internal/bot"
+	"github.com/xchwan/fsm/internal/event"
+	"github.com/xchwan/fsm/internal/event_handler"
 	"github.com/xchwan/fsm/internal/fsm"
 	"github.com/xchwan/fsm/internal/platform"
 )
@@ -24,6 +26,7 @@ type Runner struct {
 	writer   io.Writer
 	quota    int
 	time     string
+	handlers []event_handler.EventHandler
 
 	createdState *runnerState
 	runningState *runnerState
@@ -40,83 +43,121 @@ func NewRunner(writer io.Writer) *Runner {
 		bot:          bot.New(platform, 0),
 		machine:      fsm.NewFacade(createdState),
 		writer:       writer,
+		handlers:     event_handler.DefaultEventHandlers(),
 		createdState: createdState,
 		runningState: runningState,
 		endedState:   endedState,
 	}
 }
 
-func (r *Runner) Apply(event Event) error {
+func (r *Runner) Apply(evt event.Event) error {
 	if r.machine.IsIn(r.endedState) {
 		return fmt.Errorf("runner already ended")
 	}
 
-	switch e := event.(type) {
-	case StartedEvent:
-		r.machine.TransitionTo(nil, r.runningState)
-		r.time = e.Time
-		r.quota = e.Quota
-		r.bot.SetQuota(e.Quota)
-		return nil
-	case EndEvent:
-		r.machine.TransitionTo(nil, r.endedState)
-		return nil
-	}
-
-	if !r.machine.IsIn(r.runningState) {
-		return fmt.Errorf("runner is not started")
-	}
-
-	switch e := event.(type) {
-	case LoginEvent:
-		if _, exists := r.platform.Member(e.UserID); !exists {
-			if _, err := r.platform.AddMember(e.UserID, e.IsAdmin); err != nil {
+	for _, handler := range r.handlers {
+		if handler.CanHandle(evt) {
+			lines, err := handler.Handle(r, evt)
+			if err != nil {
 				return err
 			}
+			return r.writeLines(lines)
 		}
-		if err := r.platform.Login(e.UserID); err != nil {
-			return err
-		}
-		return r.writeLines(r.bot.OnLogin(e.UserID))
-	case LogoutEvent:
-		if err := r.platform.Logout(e.UserID); err != nil {
-			return err
-		}
-		return r.writeLines(r.bot.OnLogout(e.UserID))
-	case MessageEvent:
-		if err := r.platform.ChatRoom().SendMessage(e.AuthorID, e.Content, e.Tags); err != nil {
-			return err
-		}
-		return r.writeLines(r.bot.OnMessage(e.AuthorID, e.Content, e.Tags))
-	case PostEvent:
-		if err := r.platform.Forum().CreatePost(e.ID, e.AuthorID, e.Title, e.Content, e.Tags); err != nil {
-			return err
-		}
-		return r.writeLines(r.bot.OnPost(e.ID, e.AuthorID, e.Title, e.Content, e.Tags))
-	case ElapsedEvent:
-		return r.writeLines(r.bot.OnElapsed(e.Amount, e.Unit))
-	case GoBroadcastingEvent:
-		if err := r.platform.Broadcast().GoBroadcasting(e.SpeakerID); err != nil {
-			return err
-		}
-		return r.writeLines(r.bot.OnGoBroadcasting(e.SpeakerID))
-	case StopBroadcastingEvent:
-		if err := r.platform.Broadcast().StopBroadcasting(e.SpeakerID); err != nil {
-			return err
-		}
-		return r.writeLines(r.bot.OnStopBroadcasting(e.SpeakerID))
-	case SpeakEvent:
-		if err := r.platform.Broadcast().Speak(e.SpeakerID, e.Content); err != nil {
-			return err
-		}
-		return r.writeLines(r.bot.OnSpeak(e.SpeakerID, e.Content))
-	default:
-		return fmt.Errorf("unsupported event type %T", event)
 	}
+
+	return fmt.Errorf("unsupported event type %T", evt)
+}
+
+func (r *Runner) Run(events []event.Event) error {
+	for _, evt := range events {
+		if err := r.Apply(evt); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (r *Runner) LoggedInCount() int {
 	return r.platform.LoggedInCount()
+}
+
+func (r *Runner) Start(time string, quota int) {
+	r.machine.TransitionTo(nil, r.runningState)
+	r.time = time
+	r.quota = quota
+	r.bot.SetQuota(quota)
+}
+
+func (r *Runner) End() {
+	r.machine.TransitionTo(nil, r.endedState)
+}
+
+func (r *Runner) EnsureStarted() error {
+	if !r.machine.IsIn(r.runningState) {
+		return fmt.Errorf("runner is not started")
+	}
+	return nil
+}
+
+func (r *Runner) EnsureMember(userID string, isAdmin bool) error {
+	if _, exists := r.platform.Member(userID); exists {
+		return nil
+	}
+	_, err := r.platform.AddMember(userID, isAdmin)
+	return err
+}
+
+func (r *Runner) Login(userID string) ([]string, error) {
+	if err := r.platform.Login(userID); err != nil {
+		return nil, err
+	}
+	return r.bot.OnLogin(userID), nil
+}
+
+func (r *Runner) Logout(userID string) ([]string, error) {
+	if err := r.platform.Logout(userID); err != nil {
+		return nil, err
+	}
+	return r.bot.OnLogout(userID), nil
+}
+
+func (r *Runner) SendMessage(authorID, content string, tags []string) ([]string, error) {
+	if err := r.platform.ChatRoom().SendMessage(authorID, content, tags); err != nil {
+		return nil, err
+	}
+	return r.bot.OnMessage(authorID, content, tags), nil
+}
+
+func (r *Runner) CreatePost(id, authorID, title, content string, tags []string) ([]string, error) {
+	if err := r.platform.Forum().CreatePost(id, authorID, title, content, tags); err != nil {
+		return nil, err
+	}
+	return r.bot.OnPost(id, authorID, title, content, tags), nil
+}
+
+func (r *Runner) Elapsed(amount int, unit string) ([]string, error) {
+	return r.bot.OnElapsed(amount, unit), nil
+}
+
+func (r *Runner) GoBroadcasting(speakerID string) ([]string, error) {
+	if err := r.platform.Broadcast().GoBroadcasting(speakerID); err != nil {
+		return nil, err
+	}
+	return r.bot.OnGoBroadcasting(speakerID), nil
+}
+
+func (r *Runner) StopBroadcasting(speakerID string) ([]string, error) {
+	if err := r.platform.Broadcast().StopBroadcasting(speakerID); err != nil {
+		return nil, err
+	}
+	return r.bot.OnStopBroadcasting(speakerID), nil
+}
+
+func (r *Runner) Speak(speakerID, content string) ([]string, error) {
+	if err := r.platform.Broadcast().Speak(speakerID, content); err != nil {
+		return nil, err
+	}
+	return r.bot.OnSpeak(speakerID, content), nil
 }
 
 func (r *Runner) writeLines(lines []string) error {

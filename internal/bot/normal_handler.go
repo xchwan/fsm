@@ -3,6 +3,8 @@ package bot
 import (
 	"fmt"
 	"strings"
+
+	"github.com/xchwan/fsm/internal/guard"
 )
 
 type defaultConversationHandler struct{ baseHandler }
@@ -18,12 +20,8 @@ func registerNormalStates(r *stateRegistry) {
 	})
 	r.addHandler(stateDefaultConversation, defaultConversationHandler{})
 	r.addHandler(stateInteracting, interactingHandler{})
-	r.addTransition(stateDefaultConversation, eventPresenceChanged, stateInteracting, func(b *Bot) bool {
-		return b.onlineCount() >= 10
-	})
-	r.addTransition(stateInteracting, eventPresenceChanged, stateDefaultConversation, func(b *Bot) bool {
-		return b.onlineCount() < 10
-	})
+	r.addTransition(stateDefaultConversation, eventPresenceChanged, stateInteracting, guard.OnlineAtLeastTen{})
+	r.addTransition(stateInteracting, eventPresenceChanged, stateDefaultConversation, guard.OnlineBelowTen{})
 }
 
 func (h defaultConversationHandler) OnLogin(b *Bot, userID string) []string {

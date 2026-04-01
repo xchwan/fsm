@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/xchwan/fsm/internal/event"
 	"github.com/xchwan/fsm/internal/paser"
 )
 
@@ -26,17 +27,15 @@ func TestTestcasesReportMismatch(t *testing.T) {
 				t.Fatalf("parse input %s: %v", inputPath, err)
 			}
 
-			events := make([]paser.Event, 0, len(inputLines))
+			events := make([]event.Event, 0, len(inputLines))
 			for _, line := range inputLines {
 				events = append(events, line.Event)
 			}
 
 			var actual bytes.Buffer
 			runner := paser.NewRunner(&actual)
-			for _, event := range events {
-				if err := runner.Apply(event); err != nil {
-					t.Fatalf("apply input %s: %v", inputPath, err)
-				}
+			if err := runner.Run(events); err != nil {
+				t.Fatalf("apply input %s: %v", inputPath, err)
 			}
 			logs, err := paser.ParseOutput(&actual)
 			if err != nil {

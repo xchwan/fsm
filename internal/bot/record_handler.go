@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/xchwan/fsm/internal/fsm"
+	"github.com/xchwan/fsm/internal/guard"
 )
 
 type recordWaitingHandler struct{ baseHandler }
@@ -19,10 +20,8 @@ func registerRecordStates(r *stateRegistry) {
 	})
 	r.addHandler(stateRecordWaiting, recordWaitingHandler{})
 	r.addHandler(stateRecording, recordingHandler{})
-	r.addTransition(stateRecordWaiting, eventBroadcastStarted, stateRecording, func(b *Bot) bool {
-		return b.platform.Broadcast().ActiveSpeaker() != ""
-	})
-	r.addTransition(stateRecording, eventBroadcastStopped, stateRecordWaiting, nil)
+	r.addTransition(stateRecordWaiting, eventBroadcastStarted, stateRecording, guard.BroadcastActive{})
+	r.addTransition(stateRecording, eventBroadcastStopped, stateRecordWaiting, guard.Always{})
 }
 
 func (h recordWaitingHandler) OnLogout(b *Bot, userID string) []string {
