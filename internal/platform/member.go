@@ -31,17 +31,19 @@ func (s *memberState) Exit(_ any) {}
 
 type Member struct {
 	id        string
+	isAdmin   bool
 	loggedOut *memberState
 	loggedIn  *memberState
 	machine   *fsm.Facade
 }
 
-func NewMember(id string) *Member {
+func NewMember(id string, isAdmin bool) *Member {
 	loggedOut := &memberState{name: "logged_out"}
 	loggedIn := &memberState{name: "logged_in"}
 
 	return &Member{
 		id:        id,
+		isAdmin:   isAdmin,
 		loggedOut: loggedOut,
 		loggedIn:  loggedIn,
 		machine: fsm.NewFacade(
@@ -54,6 +56,10 @@ func NewMember(id string) *Member {
 
 func (m *Member) ID() string {
 	return m.id
+}
+
+func (m *Member) IsAdmin() bool {
+	return m.isAdmin
 }
 
 func (m *Member) Login() error {

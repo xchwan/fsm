@@ -1,5 +1,3 @@
-//go:build testcases
-
 package test
 
 import (
@@ -38,7 +36,7 @@ func TestTestcasesReportMismatch(t *testing.T) {
 					t.Fatalf("apply input %s: %v", inputPath, err)
 				}
 			}
-			var logs []string
+			logs := runner.Outputs()
 
 			outputPath := inputPath[:len(inputPath)-len(".in")] + ".out"
 			expected, err := paser.ParseOutputFile(outputPath)

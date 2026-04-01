@@ -38,10 +38,6 @@ run:
 test:
 	@echo "透過 Docker 執行測試..."
 	$(DOCKER_RUN) go test ./test/... -v
-
-testcases:
-	@echo "透過 Docker 檢查 testcase mismatch..."
-	$(DOCKER_RUN) go test -tags testcases ./test/... -run TestTestcasesReportMismatch -v
 # ===== 檢查與測試 (Check & Testing) =====
 
 staticcheck:
@@ -63,4 +59,4 @@ clean:
 	$(DOCKER_RUN) go clean
 	rm -f $(BINARY_NAME)
 
-.PHONY: all build run test testcases tidy clean staticcheck shell docker-build format docker-clean
+.PHONY: all build run test tidy clean staticcheck shell docker-build format docker-clean
