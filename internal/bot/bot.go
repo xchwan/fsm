@@ -4,30 +4,11 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/xchwan/fsm/internal/fsm"
 	"github.com/xchwan/fsm/internal/platform"
 )
 
 const BotID = "bot"
-
-type NormalMode string
-type RecordMode string
-type KnowledgeMode string
-type RootMode string
-
-const (
-	RootNormal        RootMode = "normal"
-	RootRecord        RootMode = "record"
-	RootKnowledgeKing RootMode = "knowledge-king"
-
-	NormalDefault     NormalMode = "default"
-	NormalInteracting NormalMode = "interacting"
-
-	RecordWaiting   RecordMode = "waiting"
-	RecordRecording RecordMode = "recording"
-
-	KnowledgeQuestioning      KnowledgeMode = "questioning"
-	KnowledgeThanksForJoining KnowledgeMode = "thanks-for-joining"
-)
 
 type Question struct {
 	Prompt string
@@ -36,12 +17,18 @@ type Question struct {
 
 type Bot struct {
 	platform *platform.Platform
+	machine  *fsm.Facade
 	quota    int
 
-	rootMode      RootMode
-	normalMode    NormalMode
-	recordMode    RecordMode
-	knowledgeMode KnowledgeMode
+	normalState              *botState
+	defaultConversationState *botState
+	interactingState         *botState
+	recordState              *botState
+	recordWaitingState       *botState
+	recordingState           *botState
+	knowledgeState           *botState
+	questioningState         *botState
+	thanksForJoiningState    *botState
 
 	defaultReplies     []string
 	interactingReplies []string
@@ -60,10 +47,6 @@ func New(platform *platform.Platform, quota int) *Bot {
 	b := &Bot{
 		platform:           platform,
 		quota:              quota,
-		rootMode:           RootNormal,
-		normalMode:         NormalDefault,
-		recordMode:         RecordWaiting,
-		knowledgeMode:      KnowledgeQuestioning,
 		defaultReplies:     []string{"good to hear", "thank you", "How are you"},
 		interactingReplies: []string{"Hi hi😁", "I like your idea!"},
 		scores:             make(map[string]int),
@@ -82,6 +65,49 @@ func New(platform *platform.Platform, quota int) *Bot {
 			},
 		},
 	}
+	b.normalState = &botState{}
+	b.defaultConversationState = &botState{
+		parent: b.normalState,
+		onEnter: func() {
+			b.defaultReplyIndex = 0
+		},
+	}
+	b.interactingState = &botState{
+		parent: b.normalState,
+		onEnter: func() {
+			b.interactReplyIndex = 0
+		},
+	}
+	b.recordState = &botState{}
+	b.recordWaitingState = &botState{
+		parent: b.recordState,
+		onEnter: func() {
+			b.recordBuffer = nil
+		},
+	}
+	b.recordingState = &botState{
+		parent: b.recordState,
+		onEnter: func() {
+			b.recordBuffer = nil
+		},
+	}
+	b.knowledgeState = &botState{}
+	b.questioningState = &botState{
+		parent: b.knowledgeState,
+		onEnter: func() {
+			b.questionIndex = 0
+			b.scores = make(map[string]int)
+			b.elapsedSecs = 0
+		},
+	}
+	b.thanksForJoiningState = &botState{
+		parent: b.knowledgeState,
+		onEnter: func() {
+			b.elapsedSecs = 0
+		},
+	}
+	b.machine = fsm.NewFacade(b.defaultConversationState)
+	b.machine.Start(nil)
 	b.refreshNormalMode()
 	return b
 }
@@ -92,17 +118,17 @@ func (b *Bot) SetQuota(quota int) {
 
 func (b *Bot) OnLogin(userID string) []string {
 	_ = userID
-	if b.rootMode == RootNormal {
+	if b.machine.IsIn(b.normalState) {
 		b.refreshNormalMode()
 	}
 	return nil
 }
 
 func (b *Bot) OnLogout(userID string) []string {
-	if b.rootMode == RootNormal {
+	if b.machine.IsIn(b.normalState) {
 		b.refreshNormalMode()
 	}
-	if b.rootMode == RootRecord && userID == b.recorderID {
+	if b.machine.IsIn(b.recordState) && userID == b.recorderID {
 		b.resetToNormal()
 	}
 	return nil
@@ -111,12 +137,12 @@ func (b *Bot) OnLogout(userID string) []string {
 func (b *Bot) OnMessage(authorID, content string, tags []string) []string {
 	lines := []string{formatChat(authorID, content, tags)}
 
-	switch b.rootMode {
-	case RootNormal:
+	switch {
+	case b.machine.IsIn(b.normalState):
 		lines = append(lines, b.handleNormalMessage(authorID, content, tags)...)
-	case RootRecord:
+	case b.machine.IsIn(b.recordState):
 		lines = append(lines, b.handleRecordMessage(authorID, content, tags)...)
-	case RootKnowledgeKing:
+	case b.machine.IsIn(b.knowledgeState):
 		lines = append(lines, b.handleKnowledgeMessage(authorID, content, tags)...)
 	}
 
@@ -127,9 +153,9 @@ func (b *Bot) OnPost(id, authorID, title, content string, tags []string) []strin
 	lines := []string{formatPost(authorID, title, content, tags)}
 
 	switch {
-	case b.rootMode != RootNormal:
+	case !b.machine.IsIn(b.normalState):
 		return lines
-	case b.normalMode == NormalDefault:
+	case b.machine.IsIn(b.defaultConversationState):
 		lines = append(lines, fmt.Sprintf("🤖 comment in post %s: Nice post @%s", id, authorID))
 	default:
 		mentions := append([]string{"@bot"}, b.onlineMentions()...)
@@ -142,9 +168,8 @@ func (b *Bot) OnPost(id, authorID, title, content string, tags []string) []strin
 func (b *Bot) OnGoBroadcasting(speakerID string) []string {
 	lines := []string{fmt.Sprintf("📢 %s is broadcasting...", speakerID)}
 
-	if b.rootMode == RootRecord {
-		b.recordMode = RecordRecording
-		b.recordBuffer = nil
+	if b.machine.IsIn(b.recordState) {
+		b.machine.TransitionTo(nil, b.recordingState)
 	}
 
 	return lines
@@ -153,7 +178,7 @@ func (b *Bot) OnGoBroadcasting(speakerID string) []string {
 func (b *Bot) OnSpeak(speakerID, content string) []string {
 	lines := []string{fmt.Sprintf("📢 %s: %s", speakerID, content)}
 
-	if b.rootMode == RootRecord && b.recordMode == RecordRecording {
+	if b.machine.IsIn(b.recordingState) {
 		b.recordBuffer = append(b.recordBuffer, content)
 	}
 
@@ -163,12 +188,11 @@ func (b *Bot) OnSpeak(speakerID, content string) []string {
 func (b *Bot) OnStopBroadcasting(speakerID string) []string {
 	lines := []string{fmt.Sprintf("📢 %s stop broadcasting", speakerID)}
 
-	if b.rootMode == RootRecord && b.recordMode == RecordRecording {
+	if b.machine.IsIn(b.recordingState) {
 		if replay := b.recordReplay(); replay != "" {
 			lines = append(lines, fmt.Sprintf("🤖: [Record Replay] %s @%s", replay, b.recorderID))
 		}
-		b.recordMode = RecordWaiting
-		b.recordBuffer = nil
+		b.machine.TransitionTo(nil, b.recordWaitingState)
 	}
 
 	return lines
@@ -178,11 +202,11 @@ func (b *Bot) OnElapsed(amount int, unit string) []string {
 	lines := []string{fmt.Sprintf("🕑 %d %s elapsed...", amount, unit)}
 	b.elapsedSecs += toSeconds(amount, unit)
 
-	if b.rootMode == RootKnowledgeKing && b.knowledgeMode == KnowledgeThanksForJoining && b.elapsedSecs >= 20 {
+	if b.machine.IsIn(b.thanksForJoiningState) && b.elapsedSecs >= 20 {
 		b.resetToNormal()
 		return lines
 	}
-	if b.rootMode == RootKnowledgeKing && b.knowledgeMode == KnowledgeQuestioning && b.elapsedSecs >= 3600 {
+	if b.machine.IsIn(b.questioningState) && b.elapsedSecs >= 3600 {
 		lines = append(lines, b.enterThanksForJoining()...)
 		return lines
 	}
@@ -202,12 +226,11 @@ func (b *Bot) handleNormalMessage(authorID, content string, tags []string) []str
 	case content == "king" && b.platformMemberIsAdmin(authorID) && b.consumeQuota(5):
 		lines = append(lines, b.enterKnowledgeKing()...)
 	case content == "record" && b.consumeQuota(3):
-		b.rootMode = RootRecord
-		b.recordMode = RecordWaiting
 		b.recorderID = authorID
 		if b.platform.Broadcast().ActiveSpeaker() != "" {
-			b.recordMode = RecordRecording
-			b.recordBuffer = nil
+			b.machine.TransitionTo(nil, b.recordingState)
+		} else {
+			b.machine.TransitionTo(nil, b.recordWaitingState)
 		}
 	}
 
@@ -233,13 +256,10 @@ func (b *Bot) handleKnowledgeMessage(authorID, content string, tags []string) []
 		return nil
 	}
 
-	if b.knowledgeMode == KnowledgeThanksForJoining {
+	if b.machine.IsIn(b.thanksForJoiningState) {
 		if containsBot(tags) && content == "play again" && b.consumeQuota(5) {
 			lines := []string{"🤖: KnowledgeKing is gonna start again!"}
-			b.questionIndex = 0
-			b.scores = make(map[string]int)
-			b.knowledgeMode = KnowledgeQuestioning
-			b.elapsedSecs = 0
+			b.machine.TransitionTo(nil, b.questioningState)
 			lines = append(lines, b.askCurrentQuestion()...)
 			return lines
 		}
@@ -263,17 +283,12 @@ func (b *Bot) handleKnowledgeMessage(authorID, content string, tags []string) []
 }
 
 func (b *Bot) enterKnowledgeKing() []string {
-	b.rootMode = RootKnowledgeKing
-	b.knowledgeMode = KnowledgeQuestioning
-	b.questionIndex = 0
-	b.scores = make(map[string]int)
-	b.elapsedSecs = 0
+	b.machine.TransitionTo(nil, b.questioningState)
 	return append([]string{"🤖: KnowledgeKing is started!"}, b.askCurrentQuestion()...)
 }
 
 func (b *Bot) enterThanksForJoining() []string {
-	b.knowledgeMode = KnowledgeThanksForJoining
-	b.elapsedSecs = 0
+	b.machine.TransitionTo(nil, b.thanksForJoiningState)
 
 	announcement := b.winnerAnnouncement()
 	if b.platform.Broadcast().ActiveSpeaker() == "" {
@@ -293,7 +308,7 @@ func (b *Bot) askCurrentQuestion() []string {
 }
 
 func (b *Bot) nextNormalReply() string {
-	if b.normalMode == NormalInteracting {
+	if b.machine.IsIn(b.interactingState) {
 		reply := b.interactingReplies[b.interactReplyIndex%len(b.interactingReplies)]
 		b.interactReplyIndex = (b.interactReplyIndex + 1) % len(b.interactingReplies)
 		return reply
@@ -305,35 +320,26 @@ func (b *Bot) nextNormalReply() string {
 }
 
 func (b *Bot) refreshNormalMode() {
-	next := NormalDefault
+	target := fsm.State(b.defaultConversationState)
 	if b.onlineCount() >= 10 {
-		next = NormalInteracting
+		target = b.interactingState
 	}
-	if b.normalMode != next {
-		if next == NormalDefault {
-			b.defaultReplyIndex = 0
-		} else {
-			b.interactReplyIndex = 0
-		}
+	if b.machine.Current() != target {
+		b.machine.TransitionTo(nil, target)
 	}
-	b.normalMode = next
 }
 
 func (b *Bot) resetToNormal() {
-	b.rootMode = RootNormal
-	b.recordMode = RecordWaiting
-	b.knowledgeMode = KnowledgeQuestioning
 	b.recorderID = ""
 	b.recordBuffer = nil
 	b.questionIndex = 0
 	b.scores = make(map[string]int)
 	b.elapsedSecs = 0
-	b.refreshNormalMode()
-	if b.normalMode == NormalDefault {
-		b.defaultReplyIndex = 0
-	} else {
-		b.interactReplyIndex = 0
+	if b.onlineCount() >= 10 {
+		b.machine.TransitionTo(nil, b.interactingState)
+		return
 	}
+	b.machine.TransitionTo(nil, b.defaultConversationState)
 }
 
 func (b *Bot) consumeQuota(cost int) bool {

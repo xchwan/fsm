@@ -1,6 +1,7 @@
 package test
 
 import (
+	"bytes"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -30,13 +31,22 @@ func TestTestcasesReportMismatch(t *testing.T) {
 				events = append(events, line.Event)
 			}
 
-			runner := paser.NewRunner()
+			var actual bytes.Buffer
+			runner := paser.NewRunner(&actual)
 			for _, event := range events {
 				if err := runner.Apply(event); err != nil {
 					t.Fatalf("apply input %s: %v", inputPath, err)
 				}
 			}
-			logs := runner.Outputs()
+			logs, err := paser.ParseOutput(&actual)
+			if err != nil {
+				t.Fatalf("parse actual output for %s: %v", inputPath, err)
+			}
+
+			actualLines := make([]string, 0, len(logs))
+			for _, line := range logs {
+				actualLines = append(actualLines, line.Raw)
+			}
 
 			outputPath := inputPath[:len(inputPath)-len(".in")] + ".out"
 			expected, err := paser.ParseOutputFile(outputPath)
@@ -44,13 +54,13 @@ func TestTestcasesReportMismatch(t *testing.T) {
 				t.Fatalf("read output %s: %v", outputPath, err)
 			}
 
-			if err := paser.CompareOutput(expected, logs); err != nil {
+			if err := paser.CompareOutput(expected, actualLines); err != nil {
 				t.Fatalf(
 					"testcase mismatch\ninput: %s\noutput: %s\nerror: %v\nactual:\n%s",
 					inputPath,
 					outputPath,
 					err,
-					strings.Join(logs, "\n"),
+					strings.Join(actualLines, "\n"),
 				)
 			}
 		})
