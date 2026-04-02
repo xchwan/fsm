@@ -1,6 +1,7 @@
 package bot_state_setup
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/xchwan/fsm/internal/fsm"
@@ -86,11 +87,10 @@ type Actions struct {
 }
 
 func Build(ctx guard.Context, actions Actions) (*Setup, Machine) {
-	groups := []stateSetup{
-		newNormalStateSetup(actions.Normal),
-		newRecordStateSetup(actions.Record),
-		newKnowledgeStateSetup(actions.Knowledge),
-	}
+	normal := newNormalStateSetup(actions.Normal)
+	record := newRecordStateSetup(actions.Record)
+	knowledge := newKnowledgeStateSetup(actions.Knowledge)
+	groups := []stateSetup{normal, record, knowledge}
 	setup := &Setup{
 		groups: groups,
 		lookup: make(map[string]StateGroup, len(groups)),
@@ -103,7 +103,7 @@ func Build(ctx guard.Context, actions Actions) (*Setup, Machine) {
 			for _, module := range setup.groups {
 				module.Register(registry, ctx)
 			}
-			return groups[0].Initial()
+			return normal.Initial()
 		}),
 	}
 	return setup, machine
@@ -122,8 +122,15 @@ func (m *machine) TransitionTo(target *State) {
 }
 
 func (m *machine) Current() *State {
-	current, _ := m.facade.Current().(*State)
-	return current
+	s := m.facade.Current()
+	if s == nil {
+		return nil
+	}
+	node, ok := s.(*State)
+	if !ok {
+		panic(fmt.Sprintf("bot_state_setup: unexpected state type %T", s))
+	}
+	return node
 }
 
 func (m *machine) IsIn(target *State) bool {
@@ -133,7 +140,7 @@ func (m *machine) IsIn(target *State) bool {
 func (s *Setup) State(group string, path ...string) *State {
 	stateGroup, ok := s.lookup[group]
 	if !ok {
-		return nil
+		panic(fmt.Sprintf("bot_state_setup: unknown group %q", group))
 	}
 	return stateGroup.State(path...)
 }

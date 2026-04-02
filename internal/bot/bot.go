@@ -200,10 +200,6 @@ func (b *Bot) transition(target *bot_state_setup.State) {
 	b.machine.TransitionTo(target)
 }
 
-func (b *Bot) isIn(target *bot_state_setup.State) bool {
-	return b.machine.IsIn(target)
-}
-
 func containsBot(tags []string) bool {
 	for _, tag := range tags {
 		if tag == BotID {

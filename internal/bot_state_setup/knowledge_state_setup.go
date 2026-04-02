@@ -30,4 +30,5 @@ func (s *knowledgeStateSetup) Initial() *State {
 	return s.State(KnowledgeQuestioningState)
 }
 
+// Register has no transitions; knowledge state changes are driven by explicit TransitionTo calls.
 func (knowledgeStateSetup) Register(_ *Registry, _ guard.Context) {}

@@ -33,7 +33,5 @@ func (s *recordStateSetup) Register(r *Registry, ctx guard.Context) {
 	r.AddTransition(s.State(RecordWaitingState), fsm.EventType(BroadcastStarted), s.State(RecordRecordingState), func() bool {
 		return guard.BroadcastActive{}.Allow(ctx)
 	})
-	r.AddTransition(s.State(RecordRecordingState), fsm.EventType(BroadcastStopped), s.State(RecordWaitingState), func() bool {
-		return guard.Always{}.Allow(ctx)
-	})
+	r.AddTransition(s.State(RecordRecordingState), fsm.EventType(BroadcastStopped), s.State(RecordWaitingState), nil)
 }
