@@ -12,20 +12,20 @@ type EventType string
 type State = fsm.StateNode
 
 const (
-	NormalGroup    = "normal"
-	RecordGroup    = "record"
-	KnowledgeGroup = "knowledge"
+	NormalGroup        = "normal"
+	RecordGroup        = "record"
+	KnowledgeKingGroup = "knowledge"
 
 	PresenceChanged  EventType = "presence-changed"
 	BroadcastStarted EventType = "broadcast-started"
 	BroadcastStopped EventType = "broadcast-stopped"
 
-	NormalDefaultConversationState = "default-conversation"
-	NormalInteractingState         = "interacting"
-	RecordWaitingState             = "waiting"
-	RecordRecordingState           = "recording"
-	KnowledgeQuestioningState      = "questioning"
-	KnowledgeThanksForJoiningState = "thanks-for-joining"
+	NormalDefaultConversationState     = "default-conversation"
+	NormalInteractingState             = "interacting"
+	RecordWaitingState                 = "waiting"
+	RecordRecordingState               = "recording"
+	KnowledgeKingQuestioningState      = "questioning"
+	KnowledgeKingThanksForJoiningState = "thanks-for-joining"
 )
 
 type Group interface {
@@ -33,14 +33,6 @@ type Group interface {
 	Name() string
 	Initial() *State
 	Register(b *fsm.Facade, ctx guard.GuardContext)
-}
-
-type Machine interface {
-	Start()
-	Dispatch(eventType EventType)
-	TransitionTo(target *State)
-	Current() *State
-	IsIn(target *State) bool
 }
 
 type StateGroup interface {
@@ -76,13 +68,10 @@ func (g *baseStateGroup) set(path string, state *State) {
 type Setup struct {
 	groups []Group
 	lookup map[string]StateGroup
-}
-
-type machine struct {
 	facade *fsm.Facade
 }
 
-func Build(ctx guard.GuardContext, initial Group, rest ...Group) (*Setup, Machine) {
+func Build(ctx guard.GuardContext, initial Group, rest ...Group) *Setup {
 	groups := append([]Group{initial}, rest...)
 	setup := &Setup{
 		groups: groups,
@@ -91,43 +80,41 @@ func Build(ctx guard.GuardContext, initial Group, rest ...Group) (*Setup, Machin
 	for _, group := range groups {
 		setup.lookup[group.Name()] = group
 	}
-	machine := &machine{
-		facade: fsm.NewConfiguredFacade(func(f *fsm.Facade) fsm.State {
-			for _, group := range setup.groups {
-				group.Register(f, ctx)
-			}
-			return initial.Initial()
-		}),
-	}
-	return setup, machine
+	setup.facade = fsm.NewConfiguredFacade(func(f *fsm.Facade) fsm.State {
+		for _, group := range setup.groups {
+			group.Register(f, ctx)
+		}
+		return initial.Initial()
+	})
+	return setup
 }
 
-func (m *machine) Start() {
-	m.facade.Start(nil)
+func (s *Setup) Start() {
+	s.facade.Start(nil)
 }
 
-func (m *machine) Dispatch(eventType EventType) {
-	m.facade.DispatchType(nil, fsm.EventType(eventType))
+func (s *Setup) Dispatch(eventType EventType) {
+	s.facade.DispatchType(nil, fsm.EventType(eventType))
 }
 
-func (m *machine) TransitionTo(target *State) {
-	m.facade.TransitionTo(nil, target)
+func (s *Setup) TransitionTo(target *State) {
+	s.facade.TransitionTo(nil, target)
 }
 
-func (m *machine) Current() *State {
-	s := m.facade.Current()
-	if s == nil {
+func (s *Setup) Current() *State {
+	cur := s.facade.Current()
+	if cur == nil {
 		return nil
 	}
-	node, ok := s.(*State)
+	node, ok := cur.(*State)
 	if !ok {
-		panic(fmt.Sprintf("bot_state_setup: unexpected state type %T", s))
+		panic(fmt.Sprintf("bot_state_setup: unexpected state type %T", cur))
 	}
 	return node
 }
 
-func (m *machine) IsIn(target *State) bool {
-	return m.facade.IsIn(target)
+func (s *Setup) IsIn(target *State) bool {
+	return s.facade.IsIn(target)
 }
 
 func (s *Setup) State(group string, path ...string) *State {

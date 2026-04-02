@@ -6,14 +6,14 @@ import (
 	"github.com/xchwan/fsm/internal/bot_state_setup"
 )
 
-type knowledgeHandler struct {
-	bot_state.BaseHandler
-	data *bot_data.KnowledgeData
+type knowledgeKingState struct {
+	bot_state.BaseState
+	data *bot_data.KnowledgeKingData
 }
 
-func Register(setup *bot_state_setup.Setup, handlers map[*bot_state_setup.State]bot_state.StateHandler, data *bot_data.KnowledgeData) {
-	handlers[setup.State(bot_state_setup.KnowledgeGroup, bot_state_setup.KnowledgeQuestioningState)] = questioningHandler{knowledgeHandler{data: data}}
-	handlers[setup.State(bot_state_setup.KnowledgeGroup, bot_state_setup.KnowledgeThanksForJoiningState)] = thanksForJoiningHandler{knowledgeHandler{data: data}}
+func Register(setup *bot_state_setup.Setup, handlers map[*bot_state_setup.State]bot_state.BotState, data *bot_data.KnowledgeKingData) {
+	handlers[setup.State(bot_state_setup.KnowledgeKingGroup, bot_state_setup.KnowledgeKingQuestioningState)] = questioningState{knowledgeKingState{data: data}}
+	handlers[setup.State(bot_state_setup.KnowledgeKingGroup, bot_state_setup.KnowledgeKingThanksForJoiningState)] = thanksForJoiningState{knowledgeKingState{data: data}}
 }
 
 func toSeconds(amount int, unit string) int {

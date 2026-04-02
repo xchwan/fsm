@@ -62,15 +62,15 @@ func (d *RecordData) Replay() string {
 	return strings.Join(d.Buffer, "\n")
 }
 
-type KnowledgeData struct {
+type KnowledgeKingData struct {
 	QuestionIndex int
 	Scores        map[string]int
 	Questions     []Question
 	ElapsedSecs   int
 }
 
-func newKnowledgeData() KnowledgeData {
-	return KnowledgeData{
+func newKnowledgeKingData() KnowledgeKingData {
+	return KnowledgeKingData{
 		Scores: make(map[string]int),
 		Questions: []Question{
 			{
@@ -89,28 +89,28 @@ func newKnowledgeData() KnowledgeData {
 	}
 }
 
-func (d *KnowledgeData) ResetQuestioning() {
+func (d *KnowledgeKingData) ResetQuestioning() {
 	d.QuestionIndex = 0
 	d.Scores = make(map[string]int)
 	d.ElapsedSecs = 0
 }
 
-func (d *KnowledgeData) ResetThanksForJoining() {
+func (d *KnowledgeKingData) ResetThanksForJoining() {
 	d.ElapsedSecs = 0
 }
 
-func (d *KnowledgeData) CurrentQuestion() Question {
+func (d *KnowledgeKingData) CurrentQuestion() Question {
 	return d.Questions[d.QuestionIndex]
 }
 
-func (d *KnowledgeData) IsCorrectAnswer(content string) bool {
+func (d *KnowledgeKingData) IsCorrectAnswer(content string) bool {
 	if d.QuestionIndex >= len(d.Questions) {
 		return false
 	}
 	return strings.TrimSpace(content) == d.Questions[d.QuestionIndex].Answer
 }
 
-func (d *KnowledgeData) WinnerAnnouncement() string {
+func (d *KnowledgeKingData) WinnerAnnouncement() string {
 	if len(d.Scores) == 0 {
 		return "Tie!"
 	}
@@ -138,12 +138,12 @@ func (d *KnowledgeData) WinnerAnnouncement() string {
 type Data struct {
 	Normal    NormalData
 	Record    RecordData
-	Knowledge KnowledgeData
+	KnowledgeKing KnowledgeKingData
 }
 
 func NewData() *Data {
 	return &Data{
 		Normal:    newNormalData(),
-		Knowledge: newKnowledgeData(),
+		KnowledgeKing: newKnowledgeKingData(),
 	}
 }

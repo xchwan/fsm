@@ -17,8 +17,7 @@ const BotID = "bot"
 type Bot struct {
 	platform  *platform.Platform
 	setup     *bot_state_setup.Setup
-	machine   bot_state_setup.Machine
-	handlers  map[*bot_state_setup.State]bot_state.StateHandler
+	handlers  map[*bot_state_setup.State]bot_state.BotState
 	stateData *bot_data.Data
 	quota     int
 }
@@ -26,12 +25,12 @@ type Bot struct {
 func New(platform *platform.Platform, quota int) *Bot {
 	b := &Bot{
 		platform:  platform,
-		handlers:  make(map[*bot_state_setup.State]bot_state.StateHandler),
+		handlers:  make(map[*bot_state_setup.State]bot_state.BotState),
 		stateData: bot_data.NewData(),
 		quota:     quota,
 	}
 
-	b.setup, b.machine = bot_state_setup.Build(b,
+	b.setup = bot_state_setup.Build(b,
 		bot_state_setup.NewNormalStateSetup(bot_state_setup.NormalEnterActions{
 			ResetDefaultReplyIndex: func() {
 				b.stateData.Normal.ResetDefaultReplyIndex()
@@ -45,20 +44,20 @@ func New(platform *platform.Platform, quota int) *Bot {
 				b.stateData.Record.Reset()
 			},
 		}),
-		bot_state_setup.NewKnowledgeStateSetup(bot_state_setup.KnowledgeEnterActions{
+		bot_state_setup.NewKnowledgeKingStateSetup(bot_state_setup.KnowledgeKingEnterActions{
 			ResetQuestioning: func() {
-				b.stateData.Knowledge.ResetQuestioning()
+				b.stateData.KnowledgeKing.ResetQuestioning()
 			},
 			ResetThanksForJoining: func() {
-				b.stateData.Knowledge.ResetThanksForJoining()
+				b.stateData.KnowledgeKing.ResetThanksForJoining()
 			},
 		}),
 	)
 	normal.Register(b.setup, b.handlers, &b.stateData.Normal)
 	record.Register(b.setup, b.handlers, &b.stateData.Record)
-	knowledge_king.Register(b.setup, b.handlers, &b.stateData.Knowledge)
+	knowledge_king.Register(b.setup, b.handlers, &b.stateData.KnowledgeKing)
 
-	b.machine.Start()
+	b.setup.Start()
 	b.RefreshNormalMode()
 	return b
 }
@@ -99,12 +98,12 @@ func (b *Bot) OnElapsed(amount int, unit string) []string {
 	return b.currentHandler().OnElapsed(b, amount, unit)
 }
 
-func (b *Bot) currentHandler() bot_state.StateHandler {
-	handler, ok := b.handlers[b.machine.Current()]
+func (b *Bot) currentHandler() bot_state.BotState {
+	handler, ok := b.handlers[b.setup.Current()]
 	if ok {
 		return handler
 	}
-	return bot_state.BaseHandler{}
+	return bot_state.BaseState{}
 }
 
 // BotContext implementation
@@ -137,7 +136,7 @@ func (b *Bot) OnlineMentions() []string {
 }
 
 func (b *Bot) Transition(target *bot_state_setup.State) {
-	b.machine.TransitionTo(target)
+	b.setup.TransitionTo(target)
 }
 
 func (b *Bot) State(group string, path ...string) *bot_state_setup.State {
@@ -145,16 +144,16 @@ func (b *Bot) State(group string, path ...string) *bot_state_setup.State {
 }
 
 func (b *Bot) Dispatch(eventType bot_state_setup.EventType) {
-	b.machine.Dispatch(eventType)
+	b.setup.Dispatch(eventType)
 }
 
 func (b *Bot) RefreshNormalMode() {
-	b.machine.Dispatch(bot_state_setup.PresenceChanged)
+	b.setup.Dispatch(bot_state_setup.PresenceChanged)
 }
 
 func (b *Bot) ResetToNormal() {
 	b.stateData.Record.ResetAll()
-	b.stateData.Knowledge.ResetQuestioning()
+	b.stateData.KnowledgeKing.ResetQuestioning()
 	if b.OnlineCount() >= 10 {
 		b.Transition(b.setup.State(bot_state_setup.NormalGroup, bot_state_setup.NormalInteractingState))
 		return
@@ -163,11 +162,11 @@ func (b *Bot) ResetToNormal() {
 }
 
 func (b *Bot) EnterKnowledgeKing() []string {
-	b.Transition(b.setup.State(bot_state_setup.KnowledgeGroup, bot_state_setup.KnowledgeQuestioningState))
-	q := b.stateData.Knowledge.CurrentQuestion()
+	b.Transition(b.setup.State(bot_state_setup.KnowledgeKingGroup, bot_state_setup.KnowledgeKingQuestioningState))
+	q := b.stateData.KnowledgeKing.CurrentQuestion()
 	return []string{
 		"🤖: KnowledgeKing is started!",
-		fmt.Sprintf("🤖: %d. %s", b.stateData.Knowledge.QuestionIndex, q.Prompt),
+		fmt.Sprintf("🤖: %d. %s", b.stateData.KnowledgeKing.QuestionIndex, q.Prompt),
 	}
 }
 

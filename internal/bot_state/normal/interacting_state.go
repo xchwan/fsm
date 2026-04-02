@@ -8,9 +8,9 @@ import (
 	"github.com/xchwan/fsm/internal/bot_state"
 )
 
-type interactingHandler struct{ normalHandler }
+type interactingState struct{ normalState }
 
-func (h interactingHandler) OnMessage(b bot_state.BotContext, authorID, content string, tags []string) []string {
+func (h interactingState) OnMessage(b bot_state.BotContext, authorID, content string, tags []string) []string {
 	lines := []string{
 		bot_data.FormatChat(authorID, content, tags),
 		fmt.Sprintf("🤖: %s @%s", h.data.NextInteractingReply(), authorID),
@@ -29,7 +29,7 @@ func (h interactingHandler) OnMessage(b bot_state.BotContext, authorID, content 
 	return lines
 }
 
-func (h interactingHandler) OnPost(b bot_state.BotContext, id, authorID, title, content string, tags []string) []string {
+func (h interactingState) OnPost(b bot_state.BotContext, id, authorID, title, content string, tags []string) []string {
 	lines := []string{bot_data.FormatPost(authorID, title, content, tags)}
 	mentions := append([]string{"@bot"}, b.OnlineMentions()...)
 	lines = append(lines, fmt.Sprintf("🤖 comment in post %s: How do you guys think about it? %s", id, strings.Join(mentions, ", ")))

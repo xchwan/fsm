@@ -8,9 +8,9 @@ import (
 	"github.com/xchwan/fsm/internal/bot_state_setup"
 )
 
-type questioningHandler struct{ knowledgeHandler }
+type questioningState struct{ knowledgeKingState }
 
-func (h questioningHandler) OnMessage(b bot_state.BotContext, authorID, content string, tags []string) []string {
+func (h questioningState) OnMessage(b bot_state.BotContext, authorID, content string, tags []string) []string {
 	lines := []string{bot_data.FormatChat(authorID, content, tags)}
 	if bot_state.ContainsBot(tags) && content == "king-stop" && b.PlatformMemberIsAdmin(authorID) {
 		b.ResetToNormal()
@@ -32,7 +32,7 @@ func (h questioningHandler) OnMessage(b bot_state.BotContext, authorID, content 
 	return lines
 }
 
-func (h questioningHandler) OnElapsed(b bot_state.BotContext, amount int, unit string) []string {
+func (h questioningState) OnElapsed(b bot_state.BotContext, amount int, unit string) []string {
 	lines := []string{bot_data.FormatElapsed(amount, unit)}
 	h.data.ElapsedSecs += toSeconds(amount, unit)
 	if h.data.ElapsedSecs >= 3600 {
@@ -41,13 +41,13 @@ func (h questioningHandler) OnElapsed(b bot_state.BotContext, amount int, unit s
 	return lines
 }
 
-func (h questioningHandler) askCurrentQuestion() []string {
+func (h questioningState) askCurrentQuestion() []string {
 	q := h.data.CurrentQuestion()
 	return []string{fmt.Sprintf("🤖: %d. %s", h.data.QuestionIndex, q.Prompt)}
 }
 
-func (h questioningHandler) enterThanksForJoining(b bot_state.BotContext) []string {
-	b.Transition(b.State(bot_state_setup.KnowledgeGroup, bot_state_setup.KnowledgeThanksForJoiningState))
+func (h questioningState) enterThanksForJoining(b bot_state.BotContext) []string {
+	b.Transition(b.State(bot_state_setup.KnowledgeKingGroup, bot_state_setup.KnowledgeKingThanksForJoiningState))
 	announcement := h.data.WinnerAnnouncement()
 	if !b.BroadcastActive() {
 		return []string{

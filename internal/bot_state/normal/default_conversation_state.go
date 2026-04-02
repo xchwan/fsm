@@ -7,9 +7,9 @@ import (
 	"github.com/xchwan/fsm/internal/bot_state"
 )
 
-type defaultConversationHandler struct{ normalHandler }
+type defaultConversationState struct{ normalState }
 
-func (h defaultConversationHandler) OnMessage(b bot_state.BotContext, authorID, content string, tags []string) []string {
+func (h defaultConversationState) OnMessage(b bot_state.BotContext, authorID, content string, tags []string) []string {
 	lines := []string{
 		bot_data.FormatChat(authorID, content, tags),
 		fmt.Sprintf("🤖: %s @%s", h.data.NextDefaultReply(), authorID),
@@ -28,7 +28,7 @@ func (h defaultConversationHandler) OnMessage(b bot_state.BotContext, authorID, 
 	return lines
 }
 
-func (h defaultConversationHandler) OnPost(_ bot_state.BotContext, id, authorID, title, content string, tags []string) []string {
+func (h defaultConversationState) OnPost(_ bot_state.BotContext, id, authorID, title, content string, tags []string) []string {
 	lines := []string{bot_data.FormatPost(authorID, title, content, tags)}
 	lines = append(lines, fmt.Sprintf("🤖 comment in post %s: Nice post @%s", id, authorID))
 	return lines

@@ -21,7 +21,7 @@ type BotContext interface {
 	StartRecording(authorID string)
 }
 
-type StateHandler interface {
+type BotState interface {
 	OnLogin(b BotContext, userID string) []string
 	OnLogout(b BotContext, userID string) []string
 	OnMessage(b BotContext, authorID, content string, tags []string) []string
@@ -32,32 +32,32 @@ type StateHandler interface {
 	OnElapsed(b BotContext, amount int, unit string) []string
 }
 
-type BaseHandler struct{}
+type BaseState struct{}
 
-func (h BaseHandler) OnLogin(_ BotContext, _ string) []string  { return nil }
-func (h BaseHandler) OnLogout(_ BotContext, _ string) []string { return nil }
+func (h BaseState) OnLogin(_ BotContext, _ string) []string  { return nil }
+func (h BaseState) OnLogout(_ BotContext, _ string) []string { return nil }
 
-func (h BaseHandler) OnMessage(_ BotContext, authorID, content string, tags []string) []string {
+func (h BaseState) OnMessage(_ BotContext, authorID, content string, tags []string) []string {
 	return []string{bot_data.FormatChat(authorID, content, tags)}
 }
 
-func (h BaseHandler) OnPost(_ BotContext, _ string, authorID, title, content string, tags []string) []string {
+func (h BaseState) OnPost(_ BotContext, _ string, authorID, title, content string, tags []string) []string {
 	return []string{bot_data.FormatPost(authorID, title, content, tags)}
 }
 
-func (h BaseHandler) OnGoBroadcasting(_ BotContext, speakerID string) []string {
+func (h BaseState) OnGoBroadcasting(_ BotContext, speakerID string) []string {
 	return []string{bot_data.FormatBroadcastStart(speakerID)}
 }
 
-func (h BaseHandler) OnSpeak(_ BotContext, speakerID, content string) []string {
+func (h BaseState) OnSpeak(_ BotContext, speakerID, content string) []string {
 	return []string{bot_data.FormatSpeak(speakerID, content)}
 }
 
-func (h BaseHandler) OnStopBroadcasting(_ BotContext, speakerID string) []string {
+func (h BaseState) OnStopBroadcasting(_ BotContext, speakerID string) []string {
 	return []string{bot_data.FormatBroadcastStop(speakerID)}
 }
 
-func (h BaseHandler) OnElapsed(_ BotContext, amount int, unit string) []string {
+func (h BaseState) OnElapsed(_ BotContext, amount int, unit string) []string {
 	return []string{bot_data.FormatElapsed(amount, unit)}
 }
 
