@@ -1,10 +1,6 @@
 package guard
 
-type Context interface {
+type GuardContext interface {
 	OnlineCount() int
 	BroadcastActive() bool
-}
-
-type Guard interface {
-	Allow(Context) bool
 }

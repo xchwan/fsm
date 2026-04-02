@@ -30,7 +30,7 @@ func (s *normalStateSetup) Initial() *State {
 	return s.State(NormalDefaultConversationState)
 }
 
-func (s *normalStateSetup) Register(b *fsm.Facade, ctx guard.Context) {
+func (s *normalStateSetup) Register(b *fsm.Facade, ctx guard.GuardContext) {
 	root := b.NewState(nil, nil)
 	s.setRoot(root)
 	s.set(NormalDefaultConversationState, b.NewState(root, s.actions.ResetDefaultReplyIndex))

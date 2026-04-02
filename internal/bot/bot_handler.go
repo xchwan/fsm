@@ -1,5 +1,7 @@
 package bot
 
+import "github.com/xchwan/fsm/internal/bot_data"
+
 type stateHandler interface {
 	OnLogin(b *Bot, userID string) []string
 	OnLogout(b *Bot, userID string) []string
@@ -22,25 +24,25 @@ func (h baseHandler) OnLogout(_ *Bot, _ string) []string {
 }
 
 func (h baseHandler) OnMessage(_ *Bot, authorID, content string, tags []string) []string {
-	return []string{formatChat(authorID, content, tags)}
+	return []string{bot_data.FormatChat(authorID, content, tags)}
 }
 
 func (h baseHandler) OnPost(_ *Bot, _ string, authorID, title, content string, tags []string) []string {
-	return []string{formatPost(authorID, title, content, tags)}
+	return []string{bot_data.FormatPost(authorID, title, content, tags)}
 }
 
 func (h baseHandler) OnGoBroadcasting(_ *Bot, speakerID string) []string {
-	return []string{formatBroadcastStart(speakerID)}
+	return []string{bot_data.FormatBroadcastStart(speakerID)}
 }
 
 func (h baseHandler) OnSpeak(_ *Bot, speakerID, content string) []string {
-	return []string{formatSpeak(speakerID, content)}
+	return []string{bot_data.FormatSpeak(speakerID, content)}
 }
 
 func (h baseHandler) OnStopBroadcasting(_ *Bot, speakerID string) []string {
-	return []string{formatBroadcastStop(speakerID)}
+	return []string{bot_data.FormatBroadcastStop(speakerID)}
 }
 
 func (h baseHandler) OnElapsed(_ *Bot, amount int, unit string) []string {
-	return []string{formatElapsed(amount, unit)}
+	return []string{bot_data.FormatElapsed(amount, unit)}
 }

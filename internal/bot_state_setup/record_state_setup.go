@@ -29,7 +29,7 @@ func (s *recordStateSetup) Initial() *State {
 	return s.State(RecordWaitingState)
 }
 
-func (s *recordStateSetup) Register(b *fsm.Facade, ctx guard.Context) {
+func (s *recordStateSetup) Register(b *fsm.Facade, ctx guard.GuardContext) {
 	root := b.NewState(nil, nil)
 	s.setRoot(root)
 	s.set(RecordWaitingState, b.NewState(root, s.actions.ResetBuffer))

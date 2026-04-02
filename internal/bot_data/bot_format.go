@@ -1,11 +1,11 @@
-package bot
+package bot_data
 
 import (
 	"fmt"
 	"strings"
 )
 
-func formatChat(authorID, content string, tags []string) string {
+func FormatChat(authorID, content string, tags []string) string {
 	if len(tags) == 0 {
 		return fmt.Sprintf("💬 %s: %s", authorID, content)
 	}
@@ -16,7 +16,7 @@ func formatChat(authorID, content string, tags []string) string {
 	return fmt.Sprintf("💬 %s: %s %s", authorID, content, strings.Join(mentions, ", "))
 }
 
-func formatPost(authorID, title, content string, tags []string) string {
+func FormatPost(authorID, title, content string, tags []string) string {
 	line := fmt.Sprintf("%s: 【%s】%s", authorID, title, content)
 	if len(tags) == 0 {
 		return line
@@ -28,18 +28,18 @@ func formatPost(authorID, title, content string, tags []string) string {
 	return line + " " + strings.Join(mentions, ", ")
 }
 
-func formatBroadcastStart(speakerID string) string {
+func FormatBroadcastStart(speakerID string) string {
 	return fmt.Sprintf("📢 %s is broadcasting...", speakerID)
 }
 
-func formatSpeak(speakerID, content string) string {
+func FormatSpeak(speakerID, content string) string {
 	return fmt.Sprintf("📢 %s: %s", speakerID, content)
 }
 
-func formatBroadcastStop(speakerID string) string {
+func FormatBroadcastStop(speakerID string) string {
 	return fmt.Sprintf("📢 %s stop broadcasting", speakerID)
 }
 
-func formatElapsed(amount int, unit string) string {
+func FormatElapsed(amount int, unit string) string {
 	return fmt.Sprintf("🕑 %d %s elapsed...", amount, unit)
 }

@@ -146,7 +146,7 @@ func (b *Bot) currentHandler() stateHandler {
 func (b *Bot) resetToNormal() {
 	b.stateData.Record.ResetAll()
 	b.stateData.Knowledge.ResetQuestioning()
-	if b.onlineCount() >= 10 {
+	if b.OnlineCount() >= 10 {
 		b.transition(b.setup.State(bot_state_setup.NormalGroup, bot_state_setup.NormalInteractingState))
 		return
 	}
@@ -170,15 +170,11 @@ func (b *Bot) isCorrectAnswer(content string) bool {
 }
 
 func (b *Bot) OnlineCount() int {
-	return b.onlineCount()
+	return b.platform.LoggedInCount() + 1
 }
 
 func (b *Bot) BroadcastActive() bool {
 	return b.platform.Broadcast().ActiveSpeaker() != ""
-}
-
-func (b *Bot) onlineCount() int {
-	return b.platform.LoggedInCount() + 1
 }
 
 func (b *Bot) onlineMentions() []string {

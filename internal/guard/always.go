@@ -2,6 +2,6 @@ package guard
 
 type Always struct{}
 
-func (Always) Allow(_ Context) bool {
+func (Always) Allow(_ GuardContext) bool {
 	return true
 }

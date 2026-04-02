@@ -2,6 +2,6 @@ package guard
 
 type OnlineAtLeastTen struct{}
 
-func (OnlineAtLeastTen) Allow(ctx Context) bool {
+func (OnlineAtLeastTen) Allow(ctx GuardContext) bool {
 	return ctx.OnlineCount() >= 10
 }

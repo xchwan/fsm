@@ -3,6 +3,7 @@ package bot
 import (
 	"fmt"
 
+	"github.com/xchwan/fsm/internal/bot_data"
 	"github.com/xchwan/fsm/internal/bot_state_setup"
 )
 
@@ -15,7 +16,7 @@ func registerKnowledgeHandlers(setup *bot_state_setup.Setup, handlers map[*bot_s
 }
 
 func (h questioningHandler) OnMessage(b *Bot, authorID, content string, tags []string) []string {
-	lines := []string{formatChat(authorID, content, tags)}
+	lines := []string{bot_data.FormatChat(authorID, content, tags)}
 	if containsBot(tags) && content == "king-stop" && b.platformMemberIsAdmin(authorID) {
 		b.resetToNormal()
 		return lines
@@ -37,7 +38,7 @@ func (h questioningHandler) OnMessage(b *Bot, authorID, content string, tags []s
 }
 
 func (h questioningHandler) OnElapsed(b *Bot, amount int, unit string) []string {
-	lines := []string{formatElapsed(amount, unit)}
+	lines := []string{bot_data.FormatElapsed(amount, unit)}
 	b.stateData.Knowledge.ElapsedSecs += toSeconds(amount, unit)
 	if b.stateData.Knowledge.ElapsedSecs >= 3600 {
 		lines = append(lines, b.enterThanksForJoining()...)
@@ -46,7 +47,7 @@ func (h questioningHandler) OnElapsed(b *Bot, amount int, unit string) []string 
 }
 
 func (h thanksForJoiningHandler) OnMessage(b *Bot, authorID, content string, tags []string) []string {
-	lines := []string{formatChat(authorID, content, tags)}
+	lines := []string{bot_data.FormatChat(authorID, content, tags)}
 	if containsBot(tags) && content == "play again" && b.consumeQuota(5) {
 		lines = append(lines, "🤖: KnowledgeKing is gonna start again!")
 		b.transition(b.setup.State(bot_state_setup.KnowledgeGroup, bot_state_setup.KnowledgeQuestioningState))
@@ -56,7 +57,7 @@ func (h thanksForJoiningHandler) OnMessage(b *Bot, authorID, content string, tag
 }
 
 func (h thanksForJoiningHandler) OnElapsed(b *Bot, amount int, unit string) []string {
-	lines := []string{formatElapsed(amount, unit)}
+	lines := []string{bot_data.FormatElapsed(amount, unit)}
 	b.stateData.Knowledge.ElapsedSecs += toSeconds(amount, unit)
 	if b.stateData.Knowledge.ElapsedSecs >= 20 {
 		b.resetToNormal()

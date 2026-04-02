@@ -2,6 +2,6 @@ package guard
 
 type BroadcastActive struct{}
 
-func (BroadcastActive) Allow(ctx Context) bool {
+func (BroadcastActive) Allow(ctx GuardContext) bool {
 	return ctx.BroadcastActive()
 }

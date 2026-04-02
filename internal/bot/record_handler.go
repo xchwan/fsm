@@ -3,6 +3,7 @@ package bot
 import (
 	"fmt"
 
+	"github.com/xchwan/fsm/internal/bot_data"
 	"github.com/xchwan/fsm/internal/bot_state_setup"
 )
 
@@ -22,7 +23,7 @@ func (h recordWaitingHandler) OnLogout(b *Bot, userID string) []string {
 }
 
 func (h recordWaitingHandler) OnMessage(b *Bot, authorID, content string, tags []string) []string {
-	lines := []string{formatChat(authorID, content, tags)}
+	lines := []string{bot_data.FormatChat(authorID, content, tags)}
 	if !containsBot(tags) || content != "stop-recording" || authorID != b.stateData.Record.RecorderID {
 		return lines
 	}
@@ -32,7 +33,7 @@ func (h recordWaitingHandler) OnMessage(b *Bot, authorID, content string, tags [
 
 func (h recordWaitingHandler) OnGoBroadcasting(b *Bot, speakerID string) []string {
 	b.machine.Dispatch(bot_state_setup.BroadcastStarted)
-	return []string{formatBroadcastStart(speakerID)}
+	return []string{bot_data.FormatBroadcastStart(speakerID)}
 }
 
 func (h recordingHandler) OnLogout(b *Bot, userID string) []string {
@@ -43,7 +44,7 @@ func (h recordingHandler) OnLogout(b *Bot, userID string) []string {
 }
 
 func (h recordingHandler) OnMessage(b *Bot, authorID, content string, tags []string) []string {
-	lines := []string{formatChat(authorID, content, tags)}
+	lines := []string{bot_data.FormatChat(authorID, content, tags)}
 	if !containsBot(tags) || content != "stop-recording" || authorID != b.stateData.Record.RecorderID {
 		return lines
 	}
@@ -56,11 +57,11 @@ func (h recordingHandler) OnMessage(b *Bot, authorID, content string, tags []str
 
 func (h recordingHandler) OnSpeak(b *Bot, speakerID, content string) []string {
 	b.stateData.Record.Buffer = append(b.stateData.Record.Buffer, content)
-	return []string{formatSpeak(speakerID, content)}
+	return []string{bot_data.FormatSpeak(speakerID, content)}
 }
 
 func (h recordingHandler) OnStopBroadcasting(b *Bot, speakerID string) []string {
-	lines := []string{formatBroadcastStop(speakerID)}
+	lines := []string{bot_data.FormatBroadcastStop(speakerID)}
 	if replay := b.recordReplay(); replay != "" {
 		lines = append(lines, fmt.Sprintf("🤖: [Record Replay] %s @%s", replay, b.stateData.Record.RecorderID))
 	}

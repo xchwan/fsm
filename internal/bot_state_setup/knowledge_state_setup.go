@@ -31,7 +31,7 @@ func (s *knowledgeStateSetup) Initial() *State {
 }
 
 // Register has no transitions; knowledge state changes are driven by explicit TransitionTo calls.
-func (s *knowledgeStateSetup) Register(b *fsm.Facade, _ guard.Context) {
+func (s *knowledgeStateSetup) Register(b *fsm.Facade, _ guard.GuardContext) {
 	root := b.NewState(nil, nil)
 	s.setRoot(root)
 	s.set(KnowledgeQuestioningState, b.NewState(root, s.actions.ResetQuestioning))

@@ -32,7 +32,7 @@ type Group interface {
 	StateGroup
 	Name() string
 	Initial() *State
-	Register(b *fsm.Facade, ctx guard.Context)
+	Register(b *fsm.Facade, ctx guard.GuardContext)
 }
 
 type Machine interface {
@@ -82,7 +82,7 @@ type machine struct {
 	facade *fsm.Facade
 }
 
-func Build(ctx guard.Context, initial Group, rest ...Group) (*Setup, Machine) {
+func Build(ctx guard.GuardContext, initial Group, rest ...Group) (*Setup, Machine) {
 	groups := append([]Group{initial}, rest...)
 	setup := &Setup{
 		groups: groups,
