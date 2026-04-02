@@ -1,4 +1,4 @@
-package bot_state
+package bot_state_setup
 
 func registerKnowledgeStates(r *Registry, hooks Hooks) {
 	r.AddState(Knowledge, "", nil)

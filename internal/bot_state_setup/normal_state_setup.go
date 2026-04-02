@@ -1,4 +1,4 @@
-package bot_state
+package bot_state_setup
 
 import "github.com/xchwan/fsm/internal/guard"
 

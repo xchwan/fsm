@@ -3,15 +3,15 @@ package bot
 import (
 	"fmt"
 
-	"github.com/xchwan/fsm/internal/bot_state"
+	"github.com/xchwan/fsm/internal/bot_state_setup"
 )
 
 type questioningHandler struct{ baseHandler }
 type thanksForJoiningHandler struct{ baseHandler }
 
-func registerKnowledgeHandlers(handlers map[bot_state.ID]stateHandler) {
-	handlers[bot_state.Questioning] = questioningHandler{}
-	handlers[bot_state.ThanksForJoining] = thanksForJoiningHandler{}
+func registerKnowledgeHandlers(handlers map[bot_state_setup.ID]stateHandler) {
+	handlers[bot_state_setup.Questioning] = questioningHandler{}
+	handlers[bot_state_setup.ThanksForJoining] = thanksForJoiningHandler{}
 }
 
 func (h questioningHandler) OnMessage(b *Bot, authorID, content string, tags []string) []string {
@@ -24,10 +24,10 @@ func (h questioningHandler) OnMessage(b *Bot, authorID, content string, tags []s
 		return lines
 	}
 
-	b.scores[authorID]++
+	b.stateData.Knowledge.Scores[authorID]++
 	lines = append(lines, fmt.Sprintf("🤖: Congrats! you got the answer! @%s", authorID))
-	b.questionIndex++
-	if b.questionIndex >= len(b.questions) {
+	b.stateData.Knowledge.QuestionIndex++
+	if b.stateData.Knowledge.QuestionIndex >= len(b.stateData.Knowledge.Questions) {
 		lines = append(lines, b.enterThanksForJoining()...)
 		return lines
 	}
@@ -38,8 +38,8 @@ func (h questioningHandler) OnMessage(b *Bot, authorID, content string, tags []s
 
 func (h questioningHandler) OnElapsed(b *Bot, amount int, unit string) []string {
 	lines := []string{formatElapsed(amount, unit)}
-	b.elapsedSecs += toSeconds(amount, unit)
-	if b.elapsedSecs >= 3600 {
+	b.stateData.Knowledge.ElapsedSecs += toSeconds(amount, unit)
+	if b.stateData.Knowledge.ElapsedSecs >= 3600 {
 		lines = append(lines, b.enterThanksForJoining()...)
 	}
 	return lines
@@ -49,7 +49,7 @@ func (h thanksForJoiningHandler) OnMessage(b *Bot, authorID, content string, tag
 	lines := []string{formatChat(authorID, content, tags)}
 	if containsBot(tags) && content == "play again" && b.consumeQuota(5) {
 		lines = append(lines, "🤖: KnowledgeKing is gonna start again!")
-		b.transition(bot_state.Questioning)
+		b.transition(bot_state_setup.Questioning)
 		lines = append(lines, b.askCurrentQuestion()...)
 	}
 	return lines
@@ -57,8 +57,8 @@ func (h thanksForJoiningHandler) OnMessage(b *Bot, authorID, content string, tag
 
 func (h thanksForJoiningHandler) OnElapsed(b *Bot, amount int, unit string) []string {
 	lines := []string{formatElapsed(amount, unit)}
-	b.elapsedSecs += toSeconds(amount, unit)
-	if b.elapsedSecs >= 20 {
+	b.stateData.Knowledge.ElapsedSecs += toSeconds(amount, unit)
+	if b.stateData.Knowledge.ElapsedSecs >= 20 {
 		b.resetToNormal()
 	}
 	return lines

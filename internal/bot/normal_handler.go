@@ -4,15 +4,15 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/xchwan/fsm/internal/bot_state"
+	"github.com/xchwan/fsm/internal/bot_state_setup"
 )
 
 type defaultConversationHandler struct{ baseHandler }
 type interactingHandler struct{ baseHandler }
 
-func registerNormalHandlers(handlers map[bot_state.ID]stateHandler) {
-	handlers[bot_state.DefaultConversation] = defaultConversationHandler{}
-	handlers[bot_state.Interacting] = interactingHandler{}
+func registerNormalHandlers(handlers map[bot_state_setup.ID]stateHandler) {
+	handlers[bot_state_setup.DefaultConversation] = defaultConversationHandler{}
+	handlers[bot_state_setup.Interacting] = interactingHandler{}
 }
 
 func (h defaultConversationHandler) OnLogin(b *Bot, userID string) []string {
@@ -40,11 +40,11 @@ func (h defaultConversationHandler) OnMessage(b *Bot, authorID, content string, 
 	case content == "king" && b.platformMemberIsAdmin(authorID) && b.consumeQuota(5):
 		lines = append(lines, b.enterKnowledgeKing()...)
 	case content == "record" && b.consumeQuota(3):
-		b.recorderID = authorID
+		b.stateData.Record.RecorderID = authorID
 		if b.platform.Broadcast().ActiveSpeaker() != "" {
-			b.transition(bot_state.Recording)
+			b.transition(bot_state_setup.Recording)
 		} else {
-			b.transition(bot_state.RecordWaiting)
+			b.transition(bot_state_setup.RecordWaiting)
 		}
 	}
 
@@ -82,11 +82,11 @@ func (h interactingHandler) OnMessage(b *Bot, authorID, content string, tags []s
 	case content == "king" && b.platformMemberIsAdmin(authorID) && b.consumeQuota(5):
 		lines = append(lines, b.enterKnowledgeKing()...)
 	case content == "record" && b.consumeQuota(3):
-		b.recorderID = authorID
+		b.stateData.Record.RecorderID = authorID
 		if b.platform.Broadcast().ActiveSpeaker() != "" {
-			b.transition(bot_state.Recording)
+			b.transition(bot_state_setup.Recording)
 		} else {
-			b.transition(bot_state.RecordWaiting)
+			b.transition(bot_state_setup.RecordWaiting)
 		}
 	}
 

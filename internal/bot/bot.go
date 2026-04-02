@@ -2,91 +2,57 @@ package bot
 
 import (
 	"fmt"
-	"strings"
 
-	"github.com/xchwan/fsm/internal/bot_state"
+	"github.com/xchwan/fsm/internal/bot_data"
+	"github.com/xchwan/fsm/internal/bot_state_setup"
 	"github.com/xchwan/fsm/internal/fsm"
 	"github.com/xchwan/fsm/internal/platform"
 )
 
 const BotID = "bot"
 
-type Question struct {
-	Prompt string
-	Answer string
-}
-
 type Bot struct {
-	platform *platform.Platform
-	machine  *fsm.Facade
-	registry *bot_state.Registry
-	handlers map[bot_state.ID]stateHandler
-	quota    int
-
-	defaultReplies     []string
-	interactingReplies []string
-	defaultReplyIndex  int
-	interactReplyIndex int
-
-	recorderID    string
-	recordBuffer  []string
-	questionIndex int
-	scores        map[string]int
-	questions     []Question
-	elapsedSecs   int
+	platform  *platform.Platform
+	machine   *fsm.Facade
+	registry  *bot_state_setup.Registry
+	handlers  map[bot_state_setup.ID]stateHandler
+	stateData *bot_data.Data
+	quota     int
 }
 
 func New(platform *platform.Platform, quota int) *Bot {
 	b := &Bot{
-		platform:           platform,
-		handlers:           make(map[bot_state.ID]stateHandler),
-		quota:              quota,
-		defaultReplies:     []string{"good to hear", "thank you", "How are you"},
-		interactingReplies: []string{"Hi hi😁", "I like your idea!"},
-		scores:             make(map[string]int),
-		questions: []Question{
-			{
-				Prompt: "請問哪個 SQL 語句用於選擇所有的行？\nA) SELECT *\nB) SELECT ALL\nC) SELECT ROWS\nD) SELECT DATA",
-				Answer: "A",
-			},
-			{
-				Prompt: "請問哪個 CSS 屬性可用於設置文字的顏色？\nA) text-align\nB) font-size\nC) color\nD) padding",
-				Answer: "C",
-			},
-			{
-				Prompt: "請問在計算機科學中，「XML」代表什麼？\nA) Extensible Markup Language\nB) Extensible Modeling Language\nC) Extended Markup Language\nD) Extended Modeling Language",
-				Answer: "A",
-			},
-		},
+		platform:  platform,
+		handlers:  make(map[bot_state_setup.ID]stateHandler),
+		stateData: bot_data.NewData(),
+		quota:     quota,
 	}
 
-	b.registry = bot_state.Build(b, bot_state.Hooks{
+	b.registry = bot_state_setup.Build(b, bot_state_setup.Hooks{
 		ResetDefaultReplyIndex: func() {
-			b.defaultReplyIndex = 0
+			b.stateData.Normal.ResetDefaultReplyIndex()
 		},
 		ResetInteractingReply: func() {
-			b.interactReplyIndex = 0
+			b.stateData.Normal.ResetInteractingReply()
 		},
 		ResetRecordBuffer: func() {
-			b.recordBuffer = nil
+			b.stateData.Record.Reset()
 		},
 		ResetQuestioning: func() {
-			b.questionIndex = 0
-			b.scores = make(map[string]int)
-			b.elapsedSecs = 0
+			b.stateData.Knowledge.ResetQuestioning()
 		},
 		ResetThanksForJoining: func() {
-			b.elapsedSecs = 0
+			b.stateData.Knowledge.ResetThanksForJoining()
 		},
 	})
-	for _, register := range []func(map[bot_state.ID]stateHandler){
+	for _, register := range []func(map[bot_state_setup.ID]stateHandler){
 		registerNormalHandlers,
 		registerRecordHandlers,
 		registerKnowledgeHandlers,
 	} {
 		register(b.handlers)
 	}
-	b.machine = fsm.NewFacade(b.state(bot_state.DefaultConversation), b.registry.Transitions()...)
+	b.machine = fsm.NewFacade(b.state(bot_state_setup.DefaultConversation), b.registry.Transitions()...)
 	b.machine.Start(nil)
 	b.refreshNormalMode()
 	return b
@@ -129,14 +95,14 @@ func (b *Bot) OnElapsed(amount int, unit string) []string {
 }
 
 func (b *Bot) enterKnowledgeKing() []string {
-	b.transition(bot_state.Questioning)
+	b.transition(bot_state_setup.Questioning)
 	return append([]string{"🤖: KnowledgeKing is started!"}, b.askCurrentQuestion()...)
 }
 
 func (b *Bot) enterThanksForJoining() []string {
-	b.transition(bot_state.ThanksForJoining)
+	b.transition(bot_state_setup.ThanksForJoining)
 
-	announcement := b.winnerAnnouncement()
+	announcement := b.stateData.Knowledge.WinnerAnnouncement()
 	if b.platform.Broadcast().ActiveSpeaker() == "" {
 		return []string{
 			"🤖 go broadcasting...",
@@ -149,24 +115,20 @@ func (b *Bot) enterThanksForJoining() []string {
 }
 
 func (b *Bot) askCurrentQuestion() []string {
-	q := b.questions[b.questionIndex]
-	return []string{fmt.Sprintf("🤖: %d. %s", b.questionIndex, q.Prompt)}
+	q := b.stateData.Knowledge.CurrentQuestion()
+	return []string{fmt.Sprintf("🤖: %d. %s", b.stateData.Knowledge.QuestionIndex, q.Prompt)}
 }
 
 func (b *Bot) nextDefaultReply() string {
-	reply := b.defaultReplies[b.defaultReplyIndex%len(b.defaultReplies)]
-	b.defaultReplyIndex = (b.defaultReplyIndex + 1) % len(b.defaultReplies)
-	return reply
+	return b.stateData.Normal.NextDefaultReply()
 }
 
 func (b *Bot) nextInteractingReply() string {
-	reply := b.interactingReplies[b.interactReplyIndex%len(b.interactingReplies)]
-	b.interactReplyIndex = (b.interactReplyIndex + 1) % len(b.interactingReplies)
-	return reply
+	return b.stateData.Normal.NextInteractingReply()
 }
 
 func (b *Bot) refreshNormalMode() {
-	b.machine.DispatchType(nil, fsm.EventType(bot_state.PresenceChanged))
+	b.machine.DispatchType(nil, fsm.EventType(bot_state_setup.PresenceChanged))
 }
 
 func (b *Bot) currentHandler() stateHandler {
@@ -178,16 +140,13 @@ func (b *Bot) currentHandler() stateHandler {
 }
 
 func (b *Bot) resetToNormal() {
-	b.recorderID = ""
-	b.recordBuffer = nil
-	b.questionIndex = 0
-	b.scores = make(map[string]int)
-	b.elapsedSecs = 0
+	b.stateData.Record.ResetAll()
+	b.stateData.Knowledge.ResetQuestioning()
 	if b.onlineCount() >= 10 {
-		b.transition(bot_state.Interacting)
+		b.transition(bot_state_setup.Interacting)
 		return
 	}
-	b.transition(bot_state.DefaultConversation)
+	b.transition(bot_state_setup.DefaultConversation)
 }
 
 func (b *Bot) consumeQuota(cost int) bool {
@@ -199,39 +158,11 @@ func (b *Bot) consumeQuota(cost int) bool {
 }
 
 func (b *Bot) recordReplay() string {
-	return strings.Join(b.recordBuffer, "\n")
+	return b.stateData.Record.Replay()
 }
 
 func (b *Bot) isCorrectAnswer(content string) bool {
-	if b.questionIndex >= len(b.questions) {
-		return false
-	}
-	return strings.TrimSpace(content) == b.questions[b.questionIndex].Answer
-}
-
-func (b *Bot) winnerAnnouncement() string {
-	if len(b.scores) == 0 {
-		return "Tie!"
-	}
-
-	var winner string
-	best := -1
-	tie := false
-	for userID, score := range b.scores {
-		switch {
-		case score > best:
-			best = score
-			winner = userID
-			tie = false
-		case score == best:
-			tie = true
-		}
-	}
-
-	if tie {
-		return "Tie!"
-	}
-	return fmt.Sprintf("The winner is %s", winner)
+	return b.stateData.Knowledge.IsCorrectAnswer(content)
 }
 
 func (b *Bot) OnlineCount() int {
@@ -261,20 +192,20 @@ func (b *Bot) platformMemberIsAdmin(userID string) bool {
 	return ok && member.IsAdmin()
 }
 
-func (b *Bot) state(id bot_state.ID) *bot_state.State {
+func (b *Bot) state(id bot_state_setup.ID) *bot_state_setup.State {
 	return b.registry.State(id)
 }
 
-func (b *Bot) transition(id bot_state.ID) {
+func (b *Bot) transition(id bot_state_setup.ID) {
 	b.machine.TransitionTo(nil, b.state(id))
 }
 
-func (b *Bot) isIn(id bot_state.ID) bool {
+func (b *Bot) isIn(id bot_state_setup.ID) bool {
 	return b.machine.IsIn(b.state(id))
 }
 
-func (b *Bot) currentStateID() bot_state.ID {
-	current, _ := b.machine.Current().(*bot_state.State)
+func (b *Bot) currentStateID() bot_state_setup.ID {
+	current, _ := b.machine.Current().(*bot_state_setup.State)
 	if current == nil {
 		return ""
 	}
