@@ -1,12 +1,14 @@
 package bot_state_setup
 
 import (
-	"github.com/xchwan/fsm/internal/fsm"
 	"github.com/xchwan/fsm/internal/guard"
 )
 
 type RecordEnterActions struct {
-	ResetBuffer func()
+	ResetBuffer     func()
+	OnResetToNormal func()
+	InitRecording   func(authorID string)
+	BroadcastActive func() bool
 }
 
 type recordStateSetup struct {
@@ -29,14 +31,31 @@ func (s *recordStateSetup) Initial() *State {
 	return s.State(RecordWaitingState)
 }
 
-func (s *recordStateSetup) Register(b *fsm.Facade, ctx guard.GuardContext) {
-	root := b.NewState(nil, nil)
+func (s *recordStateSetup) Register(r *Registrar, ctx guard.GuardContext) {
+	root := r.NewState(nil, nil)
 	s.setRoot(root)
-	s.set(RecordWaitingState, b.NewState(root, s.actions.ResetBuffer))
-	s.set(RecordRecordingState, b.NewState(root, s.actions.ResetBuffer))
+	s.set(RecordWaitingState, r.NewState(root, s.actions.ResetBuffer))
+	s.set(RecordRecordingState, r.NewState(root, s.actions.ResetBuffer))
 
-	b.AddTransition(s.State(RecordWaitingState), fsm.EventType(BroadcastStarted), s.State(RecordRecordingState), func() bool {
+	r.AddTransition(s.State(RecordWaitingState), BroadcastStarted, s.State(RecordRecordingState), func() bool {
 		return guard.BroadcastActive{}.Allow(ctx)
 	})
-	b.AddTransition(s.State(RecordRecordingState), fsm.EventType(BroadcastStopped), s.State(RecordWaitingState), nil)
+	r.AddTransition(s.State(RecordRecordingState), BroadcastStopped, s.State(RecordWaitingState), nil)
+}
+
+func (s *recordStateSetup) CleanupForNormal() {
+	if s.actions.OnResetToNormal != nil {
+		s.actions.OnResetToNormal()
+	}
+}
+
+func (s *recordStateSetup) StartRecording(setup *Setup, authorID string) {
+	if s.actions.InitRecording != nil {
+		s.actions.InitRecording(authorID)
+	}
+	if s.actions.BroadcastActive != nil && s.actions.BroadcastActive() {
+		setup.TransitionTo(s.State(RecordRecordingState))
+	} else {
+		setup.TransitionTo(s.State(RecordWaitingState))
+	}
 }

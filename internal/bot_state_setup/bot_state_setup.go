@@ -4,22 +4,26 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/xchwan/fsm/internal/bot_data"
+	"github.com/xchwan/fsm/internal/bot_state"
 	"github.com/xchwan/fsm/internal/fsm"
 	"github.com/xchwan/fsm/internal/guard"
 )
 
-type EventType string
-type State = fsm.StateNode
+// Re-export core types so group setups within this package don't need to import bot_state.
+type State = bot_state.State
+type EventType = bot_state.EventType
+type BotState = bot_state.BotState
+
+const (
+	PresenceChanged  = bot_state.PresenceChanged
+	BroadcastStarted = bot_state.BroadcastStarted
+	BroadcastStopped = bot_state.BroadcastStopped
+)
 
 const (
 	NormalGroup        = "normal"
 	RecordGroup        = "record"
 	KnowledgeKingGroup = "knowledge"
-
-	PresenceChanged  EventType = "presence-changed"
-	BroadcastStarted EventType = "broadcast-started"
-	BroadcastStopped EventType = "broadcast-stopped"
 
 	NormalDefaultConversationState     = "default-conversation"
 	NormalInteractingState             = "interacting"
@@ -29,76 +33,28 @@ const (
 	KnowledgeKingThanksForJoiningState = "thanks-for-joining"
 )
 
-// BotContext exposes only cross-state coordination and platform operations.
-// State-specific data is injected directly into each state.
-type BotContext interface {
-	PlatformMemberIsAdmin(userID string) bool
-	ConsumeQuota(cost int) bool
-	BroadcastActive() bool
-	OnlineMentions() []string
-	Transition(target *State)
-	State(group string, path ...string) *State
-	Dispatch(eventType EventType)
-	RefreshNormalMode()
-	ResetToNormal()
-	EnterKnowledgeKing() []string
-	StartRecording(authorID string)
+// Registrar wraps fsm.Facade during group registration so group setups
+// work with bot_state_setup types only and never import the fsm package.
+type Registrar struct {
+	facade *fsm.Facade
 }
 
-type BotState interface {
-	OnLogin(b BotContext, userID string) []string
-	OnLogout(b BotContext, userID string) []string
-	OnMessage(b BotContext, authorID, content string, tags []string) []string
-	OnPost(b BotContext, id, authorID, title, content string, tags []string) []string
-	OnGoBroadcasting(b BotContext, speakerID string) []string
-	OnSpeak(b BotContext, speakerID, content string) []string
-	OnStopBroadcasting(b BotContext, speakerID string) []string
-	OnElapsed(b BotContext, amount int, unit string) []string
-}
-
-type BaseState struct{}
-
-func (h BaseState) OnLogin(_ BotContext, _ string) []string  { return nil }
-func (h BaseState) OnLogout(_ BotContext, _ string) []string { return nil }
-
-func (h BaseState) OnMessage(_ BotContext, authorID, content string, tags []string) []string {
-	return []string{bot_data.FormatChat(authorID, content, tags)}
-}
-
-func (h BaseState) OnPost(_ BotContext, _ string, authorID, title, content string, tags []string) []string {
-	return []string{bot_data.FormatPost(authorID, title, content, tags)}
-}
-
-func (h BaseState) OnGoBroadcasting(_ BotContext, speakerID string) []string {
-	return []string{bot_data.FormatBroadcastStart(speakerID)}
-}
-
-func (h BaseState) OnSpeak(_ BotContext, speakerID, content string) []string {
-	return []string{bot_data.FormatSpeak(speakerID, content)}
-}
-
-func (h BaseState) OnStopBroadcasting(_ BotContext, speakerID string) []string {
-	return []string{bot_data.FormatBroadcastStop(speakerID)}
-}
-
-func (h BaseState) OnElapsed(_ BotContext, amount int, unit string) []string {
-	return []string{bot_data.FormatElapsed(amount, unit)}
-}
-
-func ContainsBot(tags []string) bool {
-	for _, tag := range tags {
-		if tag == "bot" {
-			return true
-		}
+func (r *Registrar) NewState(parent *State, onEnter func()) *State {
+	if parent == nil {
+		return r.facade.NewState(nil, onEnter)
 	}
-	return false
+	return r.facade.NewState(parent, onEnter)
 }
 
-type Group interface {
+func (r *Registrar) AddTransition(from *State, event EventType, to *State, guard func() bool) {
+	r.facade.AddTransition(from, fsm.EventType(event), to, guard)
+}
+
+type BotStateSetup interface {
 	StateGroup
 	Name() string
 	Initial() *State
-	Register(b *fsm.Facade, ctx guard.GuardContext)
+	Register(r *Registrar, ctx guard.GuardContext)
 }
 
 type StateGroup interface {
@@ -131,26 +87,44 @@ func (g *baseStateGroup) set(path string, state *State) {
 	g.states[path] = state
 }
 
-type Setup struct {
-	groups   []Group
-	lookup   map[string]StateGroup
-	facade   *fsm.Facade
-	handlers map[*State]BotState
+// Resettable is implemented by group setups that need cleanup when transitioning back to normal.
+type Resettable interface {
+	CleanupForNormal()
 }
 
-func Build(ctx guard.GuardContext, initial Group, rest ...Group) *Setup {
-	groups := append([]Group{initial}, rest...)
+// KnowledgeKingEntrance is implemented by the KnowledgeKing group setup.
+type KnowledgeKingEntrance interface {
+	EnterKnowledgeKing() []string
+}
+
+// RecordEntrance is implemented by the Record group setup.
+type RecordEntrance interface {
+	StartRecording(setup *Setup, authorID string)
+}
+
+type Setup struct {
+	botStateSetups []BotStateSetup
+	lookup         map[string]StateGroup
+	facade         *fsm.Facade
+	handlers       map[*State]BotState
+	ctx            guard.GuardContext
+}
+
+func Build(ctx guard.GuardContext, initial BotStateSetup, rest ...BotStateSetup) *Setup {
+	botStateSetups := append([]BotStateSetup{initial}, rest...)
 	setup := &Setup{
-		groups:   groups,
-		lookup:   make(map[string]StateGroup, len(groups)),
-		handlers: make(map[*State]BotState),
+		botStateSetups: botStateSetups,
+		lookup:         make(map[string]StateGroup, len(botStateSetups)),
+		handlers:       make(map[*State]BotState),
+		ctx:            ctx,
 	}
-	for _, group := range groups {
-		setup.lookup[group.Name()] = group
+	for _, botStateSetup := range botStateSetups {
+		setup.lookup[botStateSetup.Name()] = botStateSetup
 	}
 	setup.facade = fsm.NewConfiguredFacade(func(f *fsm.Facade) fsm.State {
-		for _, group := range setup.groups {
-			group.Register(f, ctx)
+		r := &Registrar{facade: f}
+		for _, botStateSetup := range setup.botStateSetups {
+			botStateSetup.Register(r, ctx)
 		}
 		return initial.Initial()
 	})
@@ -166,7 +140,7 @@ func (s *Setup) CurrentHandler() BotState {
 	if ok {
 		return handler
 	}
-	return BaseState{}
+	return bot_state.BaseState{}
 }
 
 func (s *Setup) Start() {
@@ -195,6 +169,38 @@ func (s *Setup) Current() *State {
 
 func (s *Setup) IsIn(target *State) bool {
 	return s.facade.IsIn(target)
+}
+
+func (s *Setup) ResetToNormal() {
+	for _, g := range s.botStateSetups {
+		if r, ok := g.(Resettable); ok {
+			r.CleanupForNormal()
+		}
+	}
+	if s.ctx.OnlineCount() >= 10 {
+		s.TransitionTo(s.State(NormalGroup, NormalInteractingState))
+		return
+	}
+	s.TransitionTo(s.State(NormalGroup, NormalDefaultConversationState))
+}
+
+func (s *Setup) EnterKnowledgeKing() []string {
+	for _, g := range s.botStateSetups {
+		if e, ok := g.(KnowledgeKingEntrance); ok {
+			s.TransitionTo(s.State(KnowledgeKingGroup, KnowledgeKingQuestioningState))
+			return e.EnterKnowledgeKing()
+		}
+	}
+	return nil
+}
+
+func (s *Setup) StartRecording(authorID string) {
+	for _, g := range s.botStateSetups {
+		if e, ok := g.(RecordEntrance); ok {
+			e.StartRecording(s, authorID)
+			return
+		}
+	}
 }
 
 func (s *Setup) State(group string, path ...string) *State {

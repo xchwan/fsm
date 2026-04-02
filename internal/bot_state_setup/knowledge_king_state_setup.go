@@ -1,13 +1,14 @@
 package bot_state_setup
 
 import (
-	"github.com/xchwan/fsm/internal/fsm"
 	"github.com/xchwan/fsm/internal/guard"
 )
 
 type KnowledgeKingEnterActions struct {
 	ResetQuestioning      func()
 	ResetThanksForJoining func()
+	OnResetToNormal       func()
+	InitialMessages       func() []string
 }
 
 type knowledgeKingStateSetup struct {
@@ -31,9 +32,22 @@ func (s *knowledgeKingStateSetup) Initial() *State {
 }
 
 // Register has no transitions; knowledge state changes are driven by explicit TransitionTo calls.
-func (s *knowledgeKingStateSetup) Register(b *fsm.Facade, _ guard.GuardContext) {
-	root := b.NewState(nil, nil)
+func (s *knowledgeKingStateSetup) Register(r *Registrar, _ guard.GuardContext) {
+	root := r.NewState(nil, nil)
 	s.setRoot(root)
-	s.set(KnowledgeKingQuestioningState, b.NewState(root, s.actions.ResetQuestioning))
-	s.set(KnowledgeKingThanksForJoiningState, b.NewState(root, s.actions.ResetThanksForJoining))
+	s.set(KnowledgeKingQuestioningState, r.NewState(root, s.actions.ResetQuestioning))
+	s.set(KnowledgeKingThanksForJoiningState, r.NewState(root, s.actions.ResetThanksForJoining))
+}
+
+func (s *knowledgeKingStateSetup) CleanupForNormal() {
+	if s.actions.OnResetToNormal != nil {
+		s.actions.OnResetToNormal()
+	}
+}
+
+func (s *knowledgeKingStateSetup) EnterKnowledgeKing() []string {
+	if s.actions.InitialMessages != nil {
+		return s.actions.InitialMessages()
+	}
+	return nil
 }

@@ -4,18 +4,19 @@ import (
 	"fmt"
 
 	"github.com/xchwan/fsm/internal/bot_data"
+	"github.com/xchwan/fsm/internal/bot_state"
 	"github.com/xchwan/fsm/internal/bot_state_setup"
 )
 
 type questioningState struct{ knowledgeKingState }
 
-func (h questioningState) OnMessage(b bot_state_setup.BotContext, authorID, content string, tags []string) []string {
+func (h questioningState) OnMessage(b bot_state.BotContext, authorID, content string, tags []string) []string {
 	lines := []string{bot_data.FormatChat(authorID, content, tags)}
-	if bot_state_setup.ContainsBot(tags) && content == "king-stop" && b.PlatformMemberIsAdmin(authorID) {
+	if bot_state.ContainsBot(tags) && content == "king-stop" && b.PlatformMemberIsAdmin(authorID) {
 		b.ResetToNormal()
 		return lines
 	}
-	if !bot_state_setup.ContainsBot(tags) || !h.data.IsCorrectAnswer(content) {
+	if !bot_state.ContainsBot(tags) || !h.data.IsCorrectAnswer(content) {
 		return lines
 	}
 
@@ -31,7 +32,7 @@ func (h questioningState) OnMessage(b bot_state_setup.BotContext, authorID, cont
 	return lines
 }
 
-func (h questioningState) OnElapsed(b bot_state_setup.BotContext, amount int, unit string) []string {
+func (h questioningState) OnElapsed(b bot_state.BotContext, amount int, unit string) []string {
 	lines := []string{bot_data.FormatElapsed(amount, unit)}
 	h.data.ElapsedSecs += toSeconds(amount, unit)
 	if h.data.ElapsedSecs >= 3600 {
@@ -45,7 +46,7 @@ func (h questioningState) askCurrentQuestion() []string {
 	return []string{fmt.Sprintf("🤖: %d. %s", h.data.QuestionIndex, q.Prompt)}
 }
 
-func (h questioningState) enterThanksForJoining(b bot_state_setup.BotContext) []string {
+func (h questioningState) enterThanksForJoining(b bot_state.BotContext) []string {
 	b.Transition(b.State(bot_state_setup.KnowledgeKingGroup, bot_state_setup.KnowledgeKingThanksForJoiningState))
 	announcement := h.data.WinnerAnnouncement()
 	if !b.BroadcastActive() {

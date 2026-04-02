@@ -2,15 +2,16 @@ package record
 
 import (
 	"github.com/xchwan/fsm/internal/bot_data"
+	"github.com/xchwan/fsm/internal/bot_state"
 	"github.com/xchwan/fsm/internal/bot_state_setup"
 )
 
 type recordState struct {
-	bot_state_setup.BaseState
+	bot_state.BaseState
 	data *bot_data.RecordData
 }
 
-func (h recordState) OnLogout(b bot_state_setup.BotContext, userID string) []string {
+func (h recordState) OnLogout(b bot_state.BotContext, userID string) []string {
 	if userID == h.data.RecorderID {
 		b.ResetToNormal()
 	}

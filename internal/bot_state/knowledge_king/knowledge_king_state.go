@@ -2,11 +2,12 @@ package knowledge_king
 
 import (
 	"github.com/xchwan/fsm/internal/bot_data"
+	"github.com/xchwan/fsm/internal/bot_state"
 	"github.com/xchwan/fsm/internal/bot_state_setup"
 )
 
 type knowledgeKingState struct {
-	bot_state_setup.BaseState
+	bot_state.BaseState
 	data *bot_data.KnowledgeKingData
 }
 

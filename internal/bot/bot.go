@@ -40,6 +40,13 @@ func New(platform *platform.Platform, quota int) *Bot {
 			ResetBuffer: func() {
 				b.stateData.Record.Reset()
 			},
+			OnResetToNormal: func() {
+				b.stateData.Record.ResetAll()
+			},
+			InitRecording: func(authorID string) {
+				b.stateData.Record.RecorderID = authorID
+			},
+			BroadcastActive: b.BroadcastActive,
 		}),
 		bot_state_setup.NewKnowledgeKingStateSetup(bot_state_setup.KnowledgeKingEnterActions{
 			ResetQuestioning: func() {
@@ -47,6 +54,16 @@ func New(platform *platform.Platform, quota int) *Bot {
 			},
 			ResetThanksForJoining: func() {
 				b.stateData.KnowledgeKing.ResetThanksForJoining()
+			},
+			OnResetToNormal: func() {
+				b.stateData.KnowledgeKing.ResetQuestioning()
+			},
+			InitialMessages: func() []string {
+				q := b.stateData.KnowledgeKing.CurrentQuestion()
+				return []string{
+					"🤖: KnowledgeKing is started!",
+					fmt.Sprintf("🤖: %d. %s", b.stateData.KnowledgeKing.QuestionIndex, q.Prompt),
+				}
 			},
 		}),
 	)
@@ -141,31 +158,15 @@ func (b *Bot) RefreshNormalMode() {
 }
 
 func (b *Bot) ResetToNormal() {
-	b.stateData.Record.ResetAll()
-	b.stateData.KnowledgeKing.ResetQuestioning()
-	if b.OnlineCount() >= 10 {
-		b.Transition(b.setup.State(bot_state_setup.NormalGroup, bot_state_setup.NormalInteractingState))
-		return
-	}
-	b.Transition(b.setup.State(bot_state_setup.NormalGroup, bot_state_setup.NormalDefaultConversationState))
+	b.setup.ResetToNormal()
 }
 
 func (b *Bot) EnterKnowledgeKing() []string {
-	b.Transition(b.setup.State(bot_state_setup.KnowledgeKingGroup, bot_state_setup.KnowledgeKingQuestioningState))
-	q := b.stateData.KnowledgeKing.CurrentQuestion()
-	return []string{
-		"🤖: KnowledgeKing is started!",
-		fmt.Sprintf("🤖: %d. %s", b.stateData.KnowledgeKing.QuestionIndex, q.Prompt),
-	}
+	return b.setup.EnterKnowledgeKing()
 }
 
 func (b *Bot) StartRecording(authorID string) {
-	b.stateData.Record.RecorderID = authorID
-	if b.BroadcastActive() {
-		b.Transition(b.setup.State(bot_state_setup.RecordGroup, bot_state_setup.RecordRecordingState))
-	} else {
-		b.Transition(b.setup.State(bot_state_setup.RecordGroup, bot_state_setup.RecordWaitingState))
-	}
+	b.setup.StartRecording(authorID)
 }
 
 func (b *Bot) OnlineCount() int {

@@ -5,17 +5,17 @@ import (
 	"strings"
 
 	"github.com/xchwan/fsm/internal/bot_data"
-	"github.com/xchwan/fsm/internal/bot_state_setup"
+	"github.com/xchwan/fsm/internal/bot_state"
 )
 
 type interactingState struct{ normalState }
 
-func (h interactingState) OnMessage(b bot_state_setup.BotContext, authorID, content string, tags []string) []string {
+func (h interactingState) OnMessage(b bot_state.BotContext, authorID, content string, tags []string) []string {
 	lines := []string{
 		bot_data.FormatChat(authorID, content, tags),
 		fmt.Sprintf("🤖: %s @%s", h.data.NextInteractingReply(), authorID),
 	}
-	if !bot_state_setup.ContainsBot(tags) {
+	if !bot_state.ContainsBot(tags) {
 		return lines
 	}
 
@@ -29,7 +29,7 @@ func (h interactingState) OnMessage(b bot_state_setup.BotContext, authorID, cont
 	return lines
 }
 
-func (h interactingState) OnPost(b bot_state_setup.BotContext, id, authorID, title, content string, tags []string) []string {
+func (h interactingState) OnPost(b bot_state.BotContext, id, authorID, title, content string, tags []string) []string {
 	lines := []string{bot_data.FormatPost(authorID, title, content, tags)}
 	mentions := append([]string{"@bot"}, b.OnlineMentions()...)
 	lines = append(lines, fmt.Sprintf("🤖 comment in post %s: How do you guys think about it? %s", id, strings.Join(mentions, ", ")))

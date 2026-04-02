@@ -136,14 +136,14 @@ func (d *KnowledgeKingData) WinnerAnnouncement() string {
 }
 
 type Data struct {
-	Normal    NormalData
-	Record    RecordData
+	Normal        NormalData
+	Record        RecordData
 	KnowledgeKing KnowledgeKingData
 }
 
 func NewData() *Data {
 	return &Data{
-		Normal:    newNormalData(),
+		Normal:        newNormalData(),
 		KnowledgeKing: newKnowledgeKingData(),
 	}
 }

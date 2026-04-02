@@ -1,7 +1,6 @@
 package bot_state_setup
 
 import (
-	"github.com/xchwan/fsm/internal/fsm"
 	"github.com/xchwan/fsm/internal/guard"
 )
 
@@ -30,16 +29,16 @@ func (s *normalStateSetup) Initial() *State {
 	return s.State(NormalDefaultConversationState)
 }
 
-func (s *normalStateSetup) Register(b *fsm.Facade, ctx guard.GuardContext) {
-	root := b.NewState(nil, nil)
+func (s *normalStateSetup) Register(r *Registrar, ctx guard.GuardContext) {
+	root := r.NewState(nil, nil)
 	s.setRoot(root)
-	s.set(NormalDefaultConversationState, b.NewState(root, s.actions.ResetDefaultReplyIndex))
-	s.set(NormalInteractingState, b.NewState(root, s.actions.ResetInteractingReply))
+	s.set(NormalDefaultConversationState, r.NewState(root, s.actions.ResetDefaultReplyIndex))
+	s.set(NormalInteractingState, r.NewState(root, s.actions.ResetInteractingReply))
 
-	b.AddTransition(s.State(NormalDefaultConversationState), fsm.EventType(PresenceChanged), s.State(NormalInteractingState), func() bool {
+	r.AddTransition(s.State(NormalDefaultConversationState), PresenceChanged, s.State(NormalInteractingState), func() bool {
 		return guard.OnlineAtLeastTen{}.Allow(ctx)
 	})
-	b.AddTransition(s.State(NormalInteractingState), fsm.EventType(PresenceChanged), s.State(NormalDefaultConversationState), func() bool {
+	r.AddTransition(s.State(NormalInteractingState), PresenceChanged, s.State(NormalDefaultConversationState), func() bool {
 		return guard.OnlineBelowTen{}.Allow(ctx)
 	})
 }

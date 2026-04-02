@@ -4,14 +4,15 @@ import (
 	"fmt"
 
 	"github.com/xchwan/fsm/internal/bot_data"
+	"github.com/xchwan/fsm/internal/bot_state"
 	"github.com/xchwan/fsm/internal/bot_state_setup"
 )
 
 type thanksForJoiningState struct{ knowledgeKingState }
 
-func (h thanksForJoiningState) OnMessage(b bot_state_setup.BotContext, authorID, content string, tags []string) []string {
+func (h thanksForJoiningState) OnMessage(b bot_state.BotContext, authorID, content string, tags []string) []string {
 	lines := []string{bot_data.FormatChat(authorID, content, tags)}
-	if bot_state_setup.ContainsBot(tags) && content == "play again" && b.ConsumeQuota(5) {
+	if bot_state.ContainsBot(tags) && content == "play again" && b.ConsumeQuota(5) {
 		lines = append(lines, "🤖: KnowledgeKing is gonna start again!")
 		b.Transition(b.State(bot_state_setup.KnowledgeKingGroup, bot_state_setup.KnowledgeKingQuestioningState))
 		q := h.data.CurrentQuestion()
@@ -20,7 +21,7 @@ func (h thanksForJoiningState) OnMessage(b bot_state_setup.BotContext, authorID,
 	return lines
 }
 
-func (h thanksForJoiningState) OnElapsed(b bot_state_setup.BotContext, amount int, unit string) []string {
+func (h thanksForJoiningState) OnElapsed(b bot_state.BotContext, amount int, unit string) []string {
 	lines := []string{bot_data.FormatElapsed(amount, unit)}
 	h.data.ElapsedSecs += toSeconds(amount, unit)
 	if h.data.ElapsedSecs >= 20 {
