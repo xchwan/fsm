@@ -1,5 +1,11 @@
 package fsm
 
+type State interface {
+	Parent() State
+	Enter(ctx any)
+	Exit(ctx any)
+}
+
 type StateNode struct {
 	parent  State
 	onEnter func()
