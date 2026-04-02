@@ -9,9 +9,9 @@ import (
 type questioningHandler struct{ baseHandler }
 type thanksForJoiningHandler struct{ baseHandler }
 
-func registerKnowledgeHandlers(handlers map[bot_state_setup.ID]stateHandler) {
-	handlers[bot_state_setup.Questioning] = questioningHandler{}
-	handlers[bot_state_setup.ThanksForJoining] = thanksForJoiningHandler{}
+func registerKnowledgeHandlers(setup *bot_state_setup.Setup, handlers map[*bot_state_setup.State]stateHandler) {
+	handlers[setup.State(bot_state_setup.KnowledgeGroup, bot_state_setup.KnowledgeQuestioningState)] = questioningHandler{}
+	handlers[setup.State(bot_state_setup.KnowledgeGroup, bot_state_setup.KnowledgeThanksForJoiningState)] = thanksForJoiningHandler{}
 }
 
 func (h questioningHandler) OnMessage(b *Bot, authorID, content string, tags []string) []string {
@@ -49,7 +49,7 @@ func (h thanksForJoiningHandler) OnMessage(b *Bot, authorID, content string, tag
 	lines := []string{formatChat(authorID, content, tags)}
 	if containsBot(tags) && content == "play again" && b.consumeQuota(5) {
 		lines = append(lines, "🤖: KnowledgeKing is gonna start again!")
-		b.transition(bot_state_setup.Questioning)
+		b.transition(b.setup.State(bot_state_setup.KnowledgeGroup, bot_state_setup.KnowledgeQuestioningState))
 		lines = append(lines, b.askCurrentQuestion()...)
 	}
 	return lines

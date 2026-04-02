@@ -10,9 +10,9 @@ import (
 type defaultConversationHandler struct{ baseHandler }
 type interactingHandler struct{ baseHandler }
 
-func registerNormalHandlers(handlers map[bot_state_setup.ID]stateHandler) {
-	handlers[bot_state_setup.DefaultConversation] = defaultConversationHandler{}
-	handlers[bot_state_setup.Interacting] = interactingHandler{}
+func registerNormalHandlers(setup *bot_state_setup.Setup, handlers map[*bot_state_setup.State]stateHandler) {
+	handlers[setup.State(bot_state_setup.NormalGroup, bot_state_setup.NormalDefaultConversationState)] = defaultConversationHandler{}
+	handlers[setup.State(bot_state_setup.NormalGroup, bot_state_setup.NormalInteractingState)] = interactingHandler{}
 }
 
 func (h defaultConversationHandler) OnLogin(b *Bot, userID string) []string {
@@ -42,9 +42,9 @@ func (h defaultConversationHandler) OnMessage(b *Bot, authorID, content string, 
 	case content == "record" && b.consumeQuota(3):
 		b.stateData.Record.RecorderID = authorID
 		if b.platform.Broadcast().ActiveSpeaker() != "" {
-			b.transition(bot_state_setup.Recording)
+			b.transition(b.setup.State(bot_state_setup.RecordGroup, bot_state_setup.RecordRecordingState))
 		} else {
-			b.transition(bot_state_setup.RecordWaiting)
+			b.transition(b.setup.State(bot_state_setup.RecordGroup, bot_state_setup.RecordWaitingState))
 		}
 	}
 
@@ -84,9 +84,9 @@ func (h interactingHandler) OnMessage(b *Bot, authorID, content string, tags []s
 	case content == "record" && b.consumeQuota(3):
 		b.stateData.Record.RecorderID = authorID
 		if b.platform.Broadcast().ActiveSpeaker() != "" {
-			b.transition(bot_state_setup.Recording)
+			b.transition(b.setup.State(bot_state_setup.RecordGroup, bot_state_setup.RecordRecordingState))
 		} else {
-			b.transition(bot_state_setup.RecordWaiting)
+			b.transition(b.setup.State(bot_state_setup.RecordGroup, bot_state_setup.RecordWaitingState))
 		}
 	}
 

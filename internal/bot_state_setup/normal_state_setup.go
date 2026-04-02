@@ -5,14 +5,31 @@ import (
 	"github.com/xchwan/fsm/internal/guard"
 )
 
-func registerNormalStates(r *Registry, hooks Hooks, ctx guard.Context) {
-	r.AddState(Normal, "", nil)
-	r.AddState(DefaultConversation, Normal, hooks.ResetDefaultReplyIndex)
-	r.AddState(Interacting, Normal, hooks.ResetInteractingReply)
-	r.AddTransition(DefaultConversation, fsm.EventType(PresenceChanged), Interacting, func() bool {
+type normalStateSetup struct {
+	baseStateGroup
+}
+
+func newNormalStateSetup(hooks Hooks) *normalStateSetup {
+	root := fsm.NewStateNode(nil, nil)
+	group := newBaseStateGroup(root)
+	group.set(NormalDefaultConversationState, fsm.NewStateNode(root, hooks.ResetDefaultReplyIndex))
+	group.set(NormalInteractingState, fsm.NewStateNode(root, hooks.ResetInteractingReply))
+	return &normalStateSetup{baseStateGroup: group}
+}
+
+func (s *normalStateSetup) Name() string {
+	return NormalGroup
+}
+
+func (s *normalStateSetup) Initial() *State {
+	return s.State(NormalDefaultConversationState)
+}
+
+func (s *normalStateSetup) Register(r *Registry, ctx guard.Context) {
+	r.AddTransition(s.State(NormalDefaultConversationState), fsm.EventType(PresenceChanged), s.State(NormalInteractingState), func() bool {
 		return guard.OnlineAtLeastTen{}.Allow(ctx)
 	})
-	r.AddTransition(Interacting, fsm.EventType(PresenceChanged), DefaultConversation, func() bool {
+	r.AddTransition(s.State(NormalInteractingState), fsm.EventType(PresenceChanged), s.State(NormalDefaultConversationState), func() bool {
 		return guard.OnlineBelowTen{}.Allow(ctx)
 	})
 }

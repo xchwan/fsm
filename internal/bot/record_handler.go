@@ -4,15 +4,14 @@ import (
 	"fmt"
 
 	"github.com/xchwan/fsm/internal/bot_state_setup"
-	"github.com/xchwan/fsm/internal/fsm"
 )
 
 type recordWaitingHandler struct{ baseHandler }
 type recordingHandler struct{ baseHandler }
 
-func registerRecordHandlers(handlers map[bot_state_setup.ID]stateHandler) {
-	handlers[bot_state_setup.RecordWaiting] = recordWaitingHandler{}
-	handlers[bot_state_setup.Recording] = recordingHandler{}
+func registerRecordHandlers(setup *bot_state_setup.Setup, handlers map[*bot_state_setup.State]stateHandler) {
+	handlers[setup.State(bot_state_setup.RecordGroup, bot_state_setup.RecordWaitingState)] = recordWaitingHandler{}
+	handlers[setup.State(bot_state_setup.RecordGroup, bot_state_setup.RecordRecordingState)] = recordingHandler{}
 }
 
 func (h recordWaitingHandler) OnLogout(b *Bot, userID string) []string {
@@ -32,7 +31,7 @@ func (h recordWaitingHandler) OnMessage(b *Bot, authorID, content string, tags [
 }
 
 func (h recordWaitingHandler) OnGoBroadcasting(b *Bot, speakerID string) []string {
-	b.machine.DispatchType(nil, fsm.EventType(bot_state_setup.BroadcastStarted))
+	b.machine.Dispatch(bot_state_setup.BroadcastStarted)
 	return []string{formatBroadcastStart(speakerID)}
 }
 
@@ -65,6 +64,6 @@ func (h recordingHandler) OnStopBroadcasting(b *Bot, speakerID string) []string 
 	if replay := b.recordReplay(); replay != "" {
 		lines = append(lines, fmt.Sprintf("🤖: [Record Replay] %s @%s", replay, b.stateData.Record.RecorderID))
 	}
-	b.machine.DispatchType(nil, fsm.EventType(bot_state_setup.BroadcastStopped))
+	b.machine.Dispatch(bot_state_setup.BroadcastStopped)
 	return lines
 }

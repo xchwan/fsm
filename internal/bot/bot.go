@@ -5,7 +5,6 @@ import (
 
 	"github.com/xchwan/fsm/internal/bot_data"
 	"github.com/xchwan/fsm/internal/bot_state_setup"
-	"github.com/xchwan/fsm/internal/fsm"
 	"github.com/xchwan/fsm/internal/platform"
 )
 
@@ -13,9 +12,9 @@ const BotID = "bot"
 
 type Bot struct {
 	platform  *platform.Platform
-	machine   *fsm.Facade
-	registry  *bot_state_setup.Registry
-	handlers  map[bot_state_setup.ID]stateHandler
+	setup     *bot_state_setup.Setup
+	machine   bot_state_setup.Machine
+	handlers  map[*bot_state_setup.State]stateHandler
 	stateData *bot_data.Data
 	quota     int
 }
@@ -23,12 +22,12 @@ type Bot struct {
 func New(platform *platform.Platform, quota int) *Bot {
 	b := &Bot{
 		platform:  platform,
-		handlers:  make(map[bot_state_setup.ID]stateHandler),
+		handlers:  make(map[*bot_state_setup.State]stateHandler),
 		stateData: bot_data.NewData(),
 		quota:     quota,
 	}
 
-	b.registry = bot_state_setup.Build(b, bot_state_setup.Hooks{
+	b.setup, b.machine = bot_state_setup.Build(b, bot_state_setup.Hooks{
 		ResetDefaultReplyIndex: func() {
 			b.stateData.Normal.ResetDefaultReplyIndex()
 		},
@@ -45,15 +44,14 @@ func New(platform *platform.Platform, quota int) *Bot {
 			b.stateData.Knowledge.ResetThanksForJoining()
 		},
 	})
-	for _, register := range []func(map[bot_state_setup.ID]stateHandler){
+	for _, register := range []func(*bot_state_setup.Setup, map[*bot_state_setup.State]stateHandler){
 		registerNormalHandlers,
 		registerRecordHandlers,
 		registerKnowledgeHandlers,
 	} {
-		register(b.handlers)
+		register(b.setup, b.handlers)
 	}
-	b.machine = fsm.NewFacade(b.state(bot_state_setup.DefaultConversation), b.registry.Transitions()...)
-	b.machine.Start(nil)
+	b.machine.Start()
 	b.refreshNormalMode()
 	return b
 }
@@ -95,12 +93,12 @@ func (b *Bot) OnElapsed(amount int, unit string) []string {
 }
 
 func (b *Bot) enterKnowledgeKing() []string {
-	b.transition(bot_state_setup.Questioning)
+	b.transition(b.setup.State(bot_state_setup.KnowledgeGroup, bot_state_setup.KnowledgeQuestioningState))
 	return append([]string{"🤖: KnowledgeKing is started!"}, b.askCurrentQuestion()...)
 }
 
 func (b *Bot) enterThanksForJoining() []string {
-	b.transition(bot_state_setup.ThanksForJoining)
+	b.transition(b.setup.State(bot_state_setup.KnowledgeGroup, bot_state_setup.KnowledgeThanksForJoiningState))
 
 	announcement := b.stateData.Knowledge.WinnerAnnouncement()
 	if b.platform.Broadcast().ActiveSpeaker() == "" {
@@ -128,11 +126,11 @@ func (b *Bot) nextInteractingReply() string {
 }
 
 func (b *Bot) refreshNormalMode() {
-	b.machine.DispatchType(nil, fsm.EventType(bot_state_setup.PresenceChanged))
+	b.machine.Dispatch(bot_state_setup.PresenceChanged)
 }
 
 func (b *Bot) currentHandler() stateHandler {
-	handler, ok := b.handlers[b.currentStateID()]
+	handler, ok := b.handlers[b.machine.Current()]
 	if ok {
 		return handler
 	}
@@ -143,10 +141,10 @@ func (b *Bot) resetToNormal() {
 	b.stateData.Record.ResetAll()
 	b.stateData.Knowledge.ResetQuestioning()
 	if b.onlineCount() >= 10 {
-		b.transition(bot_state_setup.Interacting)
+		b.transition(b.setup.State(bot_state_setup.NormalGroup, bot_state_setup.NormalInteractingState))
 		return
 	}
-	b.transition(bot_state_setup.DefaultConversation)
+	b.transition(b.setup.State(bot_state_setup.NormalGroup, bot_state_setup.NormalDefaultConversationState))
 }
 
 func (b *Bot) consumeQuota(cost int) bool {
@@ -192,24 +190,12 @@ func (b *Bot) platformMemberIsAdmin(userID string) bool {
 	return ok && member.IsAdmin()
 }
 
-func (b *Bot) state(id bot_state_setup.ID) *bot_state_setup.State {
-	return b.registry.State(id)
+func (b *Bot) transition(target *bot_state_setup.State) {
+	b.machine.TransitionTo(target)
 }
 
-func (b *Bot) transition(id bot_state_setup.ID) {
-	b.machine.TransitionTo(nil, b.state(id))
-}
-
-func (b *Bot) isIn(id bot_state_setup.ID) bool {
-	return b.machine.IsIn(b.state(id))
-}
-
-func (b *Bot) currentStateID() bot_state_setup.ID {
-	current, _ := b.machine.Current().(*bot_state_setup.State)
-	if current == nil {
-		return ""
-	}
-	return current.ID
+func (b *Bot) isIn(target *bot_state_setup.State) bool {
+	return b.machine.IsIn(target)
 }
 
 func containsBot(tags []string) bool {

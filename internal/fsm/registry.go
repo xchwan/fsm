@@ -1,52 +1,42 @@
 package fsm
 
-type Node[ID comparable] struct {
-	ID      ID
+type StateNode struct {
 	parent  State
 	onEnter func()
 }
 
-func (s *Node[ID]) Parent() State {
+func NewStateNode(parent State, onEnter func()) *StateNode {
+	return &StateNode{
+		parent:  parent,
+		onEnter: onEnter,
+	}
+}
+
+func (s *StateNode) Parent() State {
 	return s.parent
 }
 
-func (s *Node[ID]) Enter(_ any) {
+func (s *StateNode) Enter(_ any) {
 	if s.onEnter != nil {
 		s.onEnter()
 	}
 }
 
-func (s *Node[ID]) Exit(_ any) {}
+func (s *StateNode) Exit(_ any) {}
 
-type Registry[ID comparable] struct {
-	states      map[ID]*Node[ID]
+type Registry struct {
 	transitions []Transition
 }
 
-func NewRegistry[ID comparable]() *Registry[ID] {
-	return &Registry[ID]{
-		states: make(map[ID]*Node[ID]),
-	}
+func NewRegistry() *Registry {
+	return &Registry{}
 }
 
-func (r *Registry[ID]) AddState(id ID, parent ID, onEnter func()) {
-	var parentState State
-	if parent != *new(ID) {
-		parentState = r.states[parent]
-	}
-
-	r.states[id] = &Node[ID]{
-		ID:      id,
-		parent:  parentState,
-		onEnter: onEnter,
-	}
-}
-
-func (r *Registry[ID]) AddTransition(from ID, event EventType, to ID, guard func() bool) {
+func (r *Registry) AddTransition(from State, event EventType, to State, guard func() bool) {
 	r.transitions = append(r.transitions, Transition{
-		From:  r.State(from),
+		From:  from,
 		Event: event,
-		To:    r.State(to),
+		To:    to,
 		Guard: func(_ any) bool {
 			if guard == nil {
 				return true
@@ -56,10 +46,6 @@ func (r *Registry[ID]) AddTransition(from ID, event EventType, to ID, guard func
 	})
 }
 
-func (r *Registry[ID]) State(id ID) *Node[ID] {
-	return r.states[id]
-}
-
-func (r *Registry[ID]) Transitions() []Transition {
+func (r *Registry) Transitions() []Transition {
 	return append([]Transition(nil), r.transitions...)
 }

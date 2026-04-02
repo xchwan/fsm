@@ -19,6 +19,15 @@ func NewFacade(initial State, transitions ...Transition) *Facade {
 	}
 }
 
+func NewConfiguredFacade(configure func(*Registry) State) *Facade {
+	registry := NewRegistry()
+	var initial State
+	if configure != nil {
+		initial = configure(registry)
+	}
+	return NewFacade(initial, registry.Transitions()...)
+}
+
 func (f *Facade) Start(ctx any) {
 	if f.started {
 		return
