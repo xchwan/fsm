@@ -9,7 +9,7 @@ func (loginEventHandler) CanHandle(evt event.Event) bool {
 	return ok
 }
 
-func (loginEventHandler) Handle(ctx Context, evt event.Event) ([]string, error) {
+func (loginEventHandler) Handle(ctx RunnerContext, evt event.Event) ([]string, error) {
 	if err := ctx.EnsureStarted(); err != nil {
 		return nil, err
 	}

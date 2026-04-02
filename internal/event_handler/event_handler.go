@@ -2,7 +2,7 @@ package event_handler
 
 import "github.com/xchwan/fsm/internal/event"
 
-type Context interface {
+type RunnerContext interface {
 	Start(time string, quota int)
 	End()
 	EnsureStarted() error
@@ -19,7 +19,7 @@ type Context interface {
 
 type EventHandler interface {
 	CanHandle(evt event.Event) bool
-	Handle(ctx Context, evt event.Event) ([]string, error)
+	Handle(ctx RunnerContext, evt event.Event) ([]string, error)
 }
 
 func DefaultEventHandlers() []EventHandler {

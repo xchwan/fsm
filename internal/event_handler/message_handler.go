@@ -9,7 +9,7 @@ func (messageEventHandler) CanHandle(evt event.Event) bool {
 	return ok
 }
 
-func (messageEventHandler) Handle(ctx Context, evt event.Event) ([]string, error) {
+func (messageEventHandler) Handle(ctx RunnerContext, evt event.Event) ([]string, error) {
 	if err := ctx.EnsureStarted(); err != nil {
 		return nil, err
 	}

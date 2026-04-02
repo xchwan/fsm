@@ -9,7 +9,7 @@ func (endEventHandler) CanHandle(evt event.Event) bool {
 	return ok
 }
 
-func (endEventHandler) Handle(ctx Context, _ event.Event) ([]string, error) {
+func (endEventHandler) Handle(ctx RunnerContext, _ event.Event) ([]string, error) {
 	ctx.End()
 	return nil, nil
 }

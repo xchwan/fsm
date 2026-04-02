@@ -9,7 +9,7 @@ func (startedEventHandler) CanHandle(evt event.Event) bool {
 	return ok
 }
 
-func (startedEventHandler) Handle(ctx Context, evt event.Event) ([]string, error) {
+func (startedEventHandler) Handle(ctx RunnerContext, evt event.Event) ([]string, error) {
 	e := evt.(event.Started)
 	ctx.Start(e.Time, e.Quota)
 	return nil, nil
