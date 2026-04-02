@@ -12,14 +12,14 @@ type KnowledgeEnterActions struct {
 
 type knowledgeStateSetup struct {
 	baseStateGroup
+	actions KnowledgeEnterActions
 }
 
 func NewKnowledgeStateSetup(actions KnowledgeEnterActions) *knowledgeStateSetup {
-	root := fsm.NewStateNode(nil, nil)
-	group := newBaseStateGroup(root)
-	group.set(KnowledgeQuestioningState, fsm.NewStateNode(root, actions.ResetQuestioning))
-	group.set(KnowledgeThanksForJoiningState, fsm.NewStateNode(root, actions.ResetThanksForJoining))
-	return &knowledgeStateSetup{baseStateGroup: group}
+	return &knowledgeStateSetup{
+		actions:        actions,
+		baseStateGroup: newBaseStateGroup(),
+	}
 }
 
 func (s *knowledgeStateSetup) Name() string {
@@ -31,4 +31,9 @@ func (s *knowledgeStateSetup) Initial() *State {
 }
 
 // Register has no transitions; knowledge state changes are driven by explicit TransitionTo calls.
-func (knowledgeStateSetup) Register(_ *Registry, _ guard.Context) {}
+func (s *knowledgeStateSetup) Register(b *fsm.Facade, _ guard.Context) {
+	root := b.NewState(nil, nil)
+	s.setRoot(root)
+	s.set(KnowledgeQuestioningState, b.NewState(root, s.actions.ResetQuestioning))
+	s.set(KnowledgeThanksForJoiningState, b.NewState(root, s.actions.ResetThanksForJoining))
+}

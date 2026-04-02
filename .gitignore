@@ -37,3 +37,7 @@ coverage.txt
 /tmp/
 /dist/
 .gocache/
+
+# === Claude Code ===
+.claude/
+memory/

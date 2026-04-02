@@ -10,7 +10,6 @@ import (
 
 type EventType string
 type State = fsm.StateNode
-type Registry = fsm.Registry
 
 const (
 	NormalGroup    = "normal"
@@ -33,7 +32,7 @@ type Group interface {
 	StateGroup
 	Name() string
 	Initial() *State
-	Register(registry *Registry, ctx guard.Context)
+	Register(b *fsm.Facade, ctx guard.Context)
 }
 
 type Machine interface {
@@ -53,11 +52,14 @@ type baseStateGroup struct {
 	states map[string]*State
 }
 
-func newBaseStateGroup(root *State) baseStateGroup {
+func newBaseStateGroup() baseStateGroup {
 	return baseStateGroup{
-		root:   root,
 		states: make(map[string]*State),
 	}
+}
+
+func (g *baseStateGroup) setRoot(root *State) {
+	g.root = root
 }
 
 func (g *baseStateGroup) State(path ...string) *State {
@@ -90,9 +92,9 @@ func Build(ctx guard.Context, initial Group, rest ...Group) (*Setup, Machine) {
 		setup.lookup[group.Name()] = group
 	}
 	machine := &machine{
-		facade: fsm.NewConfiguredFacade(func(registry *fsm.Registry) fsm.State {
+		facade: fsm.NewConfiguredFacade(func(f *fsm.Facade) fsm.State {
 			for _, group := range setup.groups {
-				group.Register(registry, ctx)
+				group.Register(f, ctx)
 			}
 			return initial.Initial()
 		}),

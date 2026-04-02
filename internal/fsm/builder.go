@@ -24,16 +24,20 @@ func (s *StateNode) Enter(_ any) {
 
 func (s *StateNode) Exit(_ any) {}
 
-type Registry struct {
+type Builder struct {
 	transitions []Transition
 }
 
-func NewRegistry() *Registry {
-	return &Registry{}
+func NewBuilder() *Builder {
+	return &Builder{}
 }
 
-func (r *Registry) AddTransition(from State, event EventType, to State, guard func() bool) {
-	r.transitions = append(r.transitions, Transition{
+func (b *Builder) NewState(parent State, onEnter func()) *StateNode {
+	return NewStateNode(parent, onEnter)
+}
+
+func (b *Builder) AddTransition(from State, event EventType, to State, guard func() bool) {
+	b.transitions = append(b.transitions, Transition{
 		From:  from,
 		Event: event,
 		To:    to,
@@ -46,6 +50,6 @@ func (r *Registry) AddTransition(from State, event EventType, to State, guard fu
 	})
 }
 
-func (r *Registry) Transitions() []Transition {
-	return append([]Transition(nil), r.transitions...)
+func (b *Builder) Transitions() []Transition {
+	return append([]Transition(nil), b.transitions...)
 }

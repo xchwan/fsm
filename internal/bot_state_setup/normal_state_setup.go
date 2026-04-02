@@ -12,14 +12,14 @@ type NormalEnterActions struct {
 
 type normalStateSetup struct {
 	baseStateGroup
+	actions NormalEnterActions
 }
 
 func NewNormalStateSetup(actions NormalEnterActions) *normalStateSetup {
-	root := fsm.NewStateNode(nil, nil)
-	group := newBaseStateGroup(root)
-	group.set(NormalDefaultConversationState, fsm.NewStateNode(root, actions.ResetDefaultReplyIndex))
-	group.set(NormalInteractingState, fsm.NewStateNode(root, actions.ResetInteractingReply))
-	return &normalStateSetup{baseStateGroup: group}
+	return &normalStateSetup{
+		actions:        actions,
+		baseStateGroup: newBaseStateGroup(),
+	}
 }
 
 func (s *normalStateSetup) Name() string {
@@ -30,11 +30,16 @@ func (s *normalStateSetup) Initial() *State {
 	return s.State(NormalDefaultConversationState)
 }
 
-func (s *normalStateSetup) Register(r *Registry, ctx guard.Context) {
-	r.AddTransition(s.State(NormalDefaultConversationState), fsm.EventType(PresenceChanged), s.State(NormalInteractingState), func() bool {
+func (s *normalStateSetup) Register(b *fsm.Facade, ctx guard.Context) {
+	root := b.NewState(nil, nil)
+	s.setRoot(root)
+	s.set(NormalDefaultConversationState, b.NewState(root, s.actions.ResetDefaultReplyIndex))
+	s.set(NormalInteractingState, b.NewState(root, s.actions.ResetInteractingReply))
+
+	b.AddTransition(s.State(NormalDefaultConversationState), fsm.EventType(PresenceChanged), s.State(NormalInteractingState), func() bool {
 		return guard.OnlineAtLeastTen{}.Allow(ctx)
 	})
-	r.AddTransition(s.State(NormalInteractingState), fsm.EventType(PresenceChanged), s.State(NormalDefaultConversationState), func() bool {
+	b.AddTransition(s.State(NormalInteractingState), fsm.EventType(PresenceChanged), s.State(NormalDefaultConversationState), func() bool {
 		return guard.OnlineBelowTen{}.Allow(ctx)
 	})
 }

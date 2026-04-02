@@ -11,14 +11,14 @@ type RecordEnterActions struct {
 
 type recordStateSetup struct {
 	baseStateGroup
+	actions RecordEnterActions
 }
 
 func NewRecordStateSetup(actions RecordEnterActions) *recordStateSetup {
-	root := fsm.NewStateNode(nil, nil)
-	group := newBaseStateGroup(root)
-	group.set(RecordWaitingState, fsm.NewStateNode(root, actions.ResetBuffer))
-	group.set(RecordRecordingState, fsm.NewStateNode(root, actions.ResetBuffer))
-	return &recordStateSetup{baseStateGroup: group}
+	return &recordStateSetup{
+		actions:        actions,
+		baseStateGroup: newBaseStateGroup(),
+	}
 }
 
 func (s *recordStateSetup) Name() string {
@@ -29,9 +29,14 @@ func (s *recordStateSetup) Initial() *State {
 	return s.State(RecordWaitingState)
 }
 
-func (s *recordStateSetup) Register(r *Registry, ctx guard.Context) {
-	r.AddTransition(s.State(RecordWaitingState), fsm.EventType(BroadcastStarted), s.State(RecordRecordingState), func() bool {
+func (s *recordStateSetup) Register(b *fsm.Facade, ctx guard.Context) {
+	root := b.NewState(nil, nil)
+	s.setRoot(root)
+	s.set(RecordWaitingState, b.NewState(root, s.actions.ResetBuffer))
+	s.set(RecordRecordingState, b.NewState(root, s.actions.ResetBuffer))
+
+	b.AddTransition(s.State(RecordWaitingState), fsm.EventType(BroadcastStarted), s.State(RecordRecordingState), func() bool {
 		return guard.BroadcastActive{}.Allow(ctx)
 	})
-	r.AddTransition(s.State(RecordRecordingState), fsm.EventType(BroadcastStopped), s.State(RecordWaitingState), nil)
+	b.AddTransition(s.State(RecordRecordingState), fsm.EventType(BroadcastStopped), s.State(RecordWaitingState), nil)
 }
