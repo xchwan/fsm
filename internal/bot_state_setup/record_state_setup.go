@@ -5,15 +5,19 @@ import (
 	"github.com/xchwan/fsm/internal/guard"
 )
 
+type RecordEnterActions struct {
+	ResetBuffer func()
+}
+
 type recordStateSetup struct {
 	baseStateGroup
 }
 
-func newRecordStateSetup(hooks Hooks) *recordStateSetup {
+func newRecordStateSetup(actions RecordEnterActions) *recordStateSetup {
 	root := fsm.NewStateNode(nil, nil)
 	group := newBaseStateGroup(root)
-	group.set(RecordWaitingState, fsm.NewStateNode(root, hooks.ResetRecordBuffer))
-	group.set(RecordRecordingState, fsm.NewStateNode(root, hooks.ResetRecordBuffer))
+	group.set(RecordWaitingState, fsm.NewStateNode(root, actions.ResetBuffer))
+	group.set(RecordRecordingState, fsm.NewStateNode(root, actions.ResetBuffer))
 	return &recordStateSetup{baseStateGroup: group}
 }
 

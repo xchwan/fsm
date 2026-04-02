@@ -28,14 +28,6 @@ const (
 	KnowledgeThanksForJoiningState = "thanks-for-joining"
 )
 
-type Hooks struct {
-	ResetDefaultReplyIndex func()
-	ResetInteractingReply  func()
-	ResetRecordBuffer      func()
-	ResetQuestioning       func()
-	ResetThanksForJoining  func()
-}
-
 type stateSetup interface {
 	StateGroup
 	Name() string
@@ -87,11 +79,17 @@ type machine struct {
 	facade *fsm.Facade
 }
 
-func Build(ctx guard.Context, hooks Hooks) (*Setup, Machine) {
+type Actions struct {
+	Normal    NormalEnterActions
+	Record    RecordEnterActions
+	Knowledge KnowledgeEnterActions
+}
+
+func Build(ctx guard.Context, actions Actions) (*Setup, Machine) {
 	groups := []stateSetup{
-		newNormalStateSetup(hooks),
-		newRecordStateSetup(hooks),
-		newKnowledgeStateSetup(hooks),
+		newNormalStateSetup(actions.Normal),
+		newRecordStateSetup(actions.Record),
+		newKnowledgeStateSetup(actions.Knowledge),
 	}
 	setup := &Setup{
 		groups: groups,

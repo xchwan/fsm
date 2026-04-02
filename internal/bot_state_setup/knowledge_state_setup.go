@@ -5,15 +5,20 @@ import (
 	"github.com/xchwan/fsm/internal/guard"
 )
 
+type KnowledgeEnterActions struct {
+	ResetQuestioning      func()
+	ResetThanksForJoining func()
+}
+
 type knowledgeStateSetup struct {
 	baseStateGroup
 }
 
-func newKnowledgeStateSetup(hooks Hooks) *knowledgeStateSetup {
+func newKnowledgeStateSetup(actions KnowledgeEnterActions) *knowledgeStateSetup {
 	root := fsm.NewStateNode(nil, nil)
 	group := newBaseStateGroup(root)
-	group.set(KnowledgeQuestioningState, fsm.NewStateNode(root, hooks.ResetQuestioning))
-	group.set(KnowledgeThanksForJoiningState, fsm.NewStateNode(root, hooks.ResetThanksForJoining))
+	group.set(KnowledgeQuestioningState, fsm.NewStateNode(root, actions.ResetQuestioning))
+	group.set(KnowledgeThanksForJoiningState, fsm.NewStateNode(root, actions.ResetThanksForJoining))
 	return &knowledgeStateSetup{baseStateGroup: group}
 }
 

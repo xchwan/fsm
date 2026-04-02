@@ -27,21 +27,27 @@ func New(platform *platform.Platform, quota int) *Bot {
 		quota:     quota,
 	}
 
-	b.setup, b.machine = bot_state_setup.Build(b, bot_state_setup.Hooks{
-		ResetDefaultReplyIndex: func() {
-			b.stateData.Normal.ResetDefaultReplyIndex()
+	b.setup, b.machine = bot_state_setup.Build(b, bot_state_setup.Actions{
+		Normal: bot_state_setup.NormalEnterActions{
+			ResetDefaultReplyIndex: func() {
+				b.stateData.Normal.ResetDefaultReplyIndex()
+			},
+			ResetInteractingReply: func() {
+				b.stateData.Normal.ResetInteractingReply()
+			},
 		},
-		ResetInteractingReply: func() {
-			b.stateData.Normal.ResetInteractingReply()
+		Record: bot_state_setup.RecordEnterActions{
+			ResetBuffer: func() {
+				b.stateData.Record.Reset()
+			},
 		},
-		ResetRecordBuffer: func() {
-			b.stateData.Record.Reset()
-		},
-		ResetQuestioning: func() {
-			b.stateData.Knowledge.ResetQuestioning()
-		},
-		ResetThanksForJoining: func() {
-			b.stateData.Knowledge.ResetThanksForJoining()
+		Knowledge: bot_state_setup.KnowledgeEnterActions{
+			ResetQuestioning: func() {
+				b.stateData.Knowledge.ResetQuestioning()
+			},
+			ResetThanksForJoining: func() {
+				b.stateData.Knowledge.ResetThanksForJoining()
+			},
 		},
 	})
 	for _, register := range []func(*bot_state_setup.Setup, map[*bot_state_setup.State]stateHandler){

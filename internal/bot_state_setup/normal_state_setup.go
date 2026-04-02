@@ -5,15 +5,20 @@ import (
 	"github.com/xchwan/fsm/internal/guard"
 )
 
+type NormalEnterActions struct {
+	ResetDefaultReplyIndex func()
+	ResetInteractingReply  func()
+}
+
 type normalStateSetup struct {
 	baseStateGroup
 }
 
-func newNormalStateSetup(hooks Hooks) *normalStateSetup {
+func newNormalStateSetup(actions NormalEnterActions) *normalStateSetup {
 	root := fsm.NewStateNode(nil, nil)
 	group := newBaseStateGroup(root)
-	group.set(NormalDefaultConversationState, fsm.NewStateNode(root, hooks.ResetDefaultReplyIndex))
-	group.set(NormalInteractingState, fsm.NewStateNode(root, hooks.ResetInteractingReply))
+	group.set(NormalDefaultConversationState, fsm.NewStateNode(root, actions.ResetDefaultReplyIndex))
+	group.set(NormalInteractingState, fsm.NewStateNode(root, actions.ResetInteractingReply))
 	return &normalStateSetup{baseStateGroup: group}
 }
 
