@@ -14,7 +14,7 @@ type knowledgeStateSetup struct {
 	baseStateGroup
 }
 
-func newKnowledgeStateSetup(actions KnowledgeEnterActions) *knowledgeStateSetup {
+func NewKnowledgeStateSetup(actions KnowledgeEnterActions) *knowledgeStateSetup {
 	root := fsm.NewStateNode(nil, nil)
 	group := newBaseStateGroup(root)
 	group.set(KnowledgeQuestioningState, fsm.NewStateNode(root, actions.ResetQuestioning))

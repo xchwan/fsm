@@ -13,7 +13,7 @@ type recordStateSetup struct {
 	baseStateGroup
 }
 
-func newRecordStateSetup(actions RecordEnterActions) *recordStateSetup {
+func NewRecordStateSetup(actions RecordEnterActions) *recordStateSetup {
 	root := fsm.NewStateNode(nil, nil)
 	group := newBaseStateGroup(root)
 	group.set(RecordWaitingState, fsm.NewStateNode(root, actions.ResetBuffer))

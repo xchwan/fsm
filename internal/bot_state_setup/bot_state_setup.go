@@ -29,7 +29,7 @@ const (
 	KnowledgeThanksForJoiningState = "thanks-for-joining"
 )
 
-type stateSetup interface {
+type Group interface {
 	StateGroup
 	Name() string
 	Initial() *State
@@ -72,7 +72,7 @@ func (g *baseStateGroup) set(path string, state *State) {
 }
 
 type Setup struct {
-	groups []stateSetup
+	groups []Group
 	lookup map[string]StateGroup
 }
 
@@ -80,17 +80,8 @@ type machine struct {
 	facade *fsm.Facade
 }
 
-type Actions struct {
-	Normal    NormalEnterActions
-	Record    RecordEnterActions
-	Knowledge KnowledgeEnterActions
-}
-
-func Build(ctx guard.Context, actions Actions) (*Setup, Machine) {
-	normal := newNormalStateSetup(actions.Normal)
-	record := newRecordStateSetup(actions.Record)
-	knowledge := newKnowledgeStateSetup(actions.Knowledge)
-	groups := []stateSetup{normal, record, knowledge}
+func Build(ctx guard.Context, initial Group, rest ...Group) (*Setup, Machine) {
+	groups := append([]Group{initial}, rest...)
 	setup := &Setup{
 		groups: groups,
 		lookup: make(map[string]StateGroup, len(groups)),
@@ -100,10 +91,10 @@ func Build(ctx guard.Context, actions Actions) (*Setup, Machine) {
 	}
 	machine := &machine{
 		facade: fsm.NewConfiguredFacade(func(registry *fsm.Registry) fsm.State {
-			for _, module := range setup.groups {
-				module.Register(registry, ctx)
+			for _, group := range setup.groups {
+				group.Register(registry, ctx)
 			}
-			return normal.Initial()
+			return initial.Initial()
 		}),
 	}
 	return setup, machine

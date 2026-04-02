@@ -14,7 +14,7 @@ type normalStateSetup struct {
 	baseStateGroup
 }
 
-func newNormalStateSetup(actions NormalEnterActions) *normalStateSetup {
+func NewNormalStateSetup(actions NormalEnterActions) *normalStateSetup {
 	root := fsm.NewStateNode(nil, nil)
 	group := newBaseStateGroup(root)
 	group.set(NormalDefaultConversationState, fsm.NewStateNode(root, actions.ResetDefaultReplyIndex))
