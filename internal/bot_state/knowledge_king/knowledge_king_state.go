@@ -2,18 +2,17 @@ package knowledge_king
 
 import (
 	"github.com/xchwan/fsm/internal/bot_data"
-	"github.com/xchwan/fsm/internal/bot_state"
 	"github.com/xchwan/fsm/internal/bot_state_setup"
 )
 
 type knowledgeKingState struct {
-	bot_state.BaseState
+	bot_state_setup.BaseState
 	data *bot_data.KnowledgeKingData
 }
 
-func Register(setup *bot_state_setup.Setup, handlers map[*bot_state_setup.State]bot_state.BotState, data *bot_data.KnowledgeKingData) {
-	handlers[setup.State(bot_state_setup.KnowledgeKingGroup, bot_state_setup.KnowledgeKingQuestioningState)] = questioningState{knowledgeKingState{data: data}}
-	handlers[setup.State(bot_state_setup.KnowledgeKingGroup, bot_state_setup.KnowledgeKingThanksForJoiningState)] = thanksForJoiningState{knowledgeKingState{data: data}}
+func Register(setup *bot_state_setup.Setup, data *bot_data.KnowledgeKingData) {
+	setup.Bind(setup.State(bot_state_setup.KnowledgeKingGroup, bot_state_setup.KnowledgeKingQuestioningState), questioningState{knowledgeKingState{data: data}})
+	setup.Bind(setup.State(bot_state_setup.KnowledgeKingGroup, bot_state_setup.KnowledgeKingThanksForJoiningState), thanksForJoiningState{knowledgeKingState{data: data}})
 }
 
 func toSeconds(amount int, unit string) int {

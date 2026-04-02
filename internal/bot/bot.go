@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	"github.com/xchwan/fsm/internal/bot_data"
-	"github.com/xchwan/fsm/internal/bot_state"
 	"github.com/xchwan/fsm/internal/bot_state/knowledge_king"
 	"github.com/xchwan/fsm/internal/bot_state/normal"
 	"github.com/xchwan/fsm/internal/bot_state/record"
@@ -17,7 +16,6 @@ const BotID = "bot"
 type Bot struct {
 	platform  *platform.Platform
 	setup     *bot_state_setup.Setup
-	handlers  map[*bot_state_setup.State]bot_state.BotState
 	stateData *bot_data.Data
 	quota     int
 }
@@ -25,7 +23,6 @@ type Bot struct {
 func New(platform *platform.Platform, quota int) *Bot {
 	b := &Bot{
 		platform:  platform,
-		handlers:  make(map[*bot_state_setup.State]bot_state.BotState),
 		stateData: bot_data.NewData(),
 		quota:     quota,
 	}
@@ -53,9 +50,9 @@ func New(platform *platform.Platform, quota int) *Bot {
 			},
 		}),
 	)
-	normal.Register(b.setup, b.handlers, &b.stateData.Normal)
-	record.Register(b.setup, b.handlers, &b.stateData.Record)
-	knowledge_king.Register(b.setup, b.handlers, &b.stateData.KnowledgeKing)
+	normal.Register(b.setup, &b.stateData.Normal)
+	record.Register(b.setup, &b.stateData.Record)
+	knowledge_king.Register(b.setup, &b.stateData.KnowledgeKing)
 
 	b.setup.Start()
 	b.RefreshNormalMode()
@@ -67,43 +64,35 @@ func (b *Bot) SetQuota(quota int) {
 }
 
 func (b *Bot) OnLogin(userID string) []string {
-	return b.currentHandler().OnLogin(b, userID)
+	return b.setup.CurrentHandler().OnLogin(b, userID)
 }
 
 func (b *Bot) OnLogout(userID string) []string {
-	return b.currentHandler().OnLogout(b, userID)
+	return b.setup.CurrentHandler().OnLogout(b, userID)
 }
 
 func (b *Bot) OnMessage(authorID, content string, tags []string) []string {
-	return b.currentHandler().OnMessage(b, authorID, content, tags)
+	return b.setup.CurrentHandler().OnMessage(b, authorID, content, tags)
 }
 
 func (b *Bot) OnPost(id, authorID, title, content string, tags []string) []string {
-	return b.currentHandler().OnPost(b, id, authorID, title, content, tags)
+	return b.setup.CurrentHandler().OnPost(b, id, authorID, title, content, tags)
 }
 
 func (b *Bot) OnGoBroadcasting(speakerID string) []string {
-	return b.currentHandler().OnGoBroadcasting(b, speakerID)
+	return b.setup.CurrentHandler().OnGoBroadcasting(b, speakerID)
 }
 
 func (b *Bot) OnSpeak(speakerID, content string) []string {
-	return b.currentHandler().OnSpeak(b, speakerID, content)
+	return b.setup.CurrentHandler().OnSpeak(b, speakerID, content)
 }
 
 func (b *Bot) OnStopBroadcasting(speakerID string) []string {
-	return b.currentHandler().OnStopBroadcasting(b, speakerID)
+	return b.setup.CurrentHandler().OnStopBroadcasting(b, speakerID)
 }
 
 func (b *Bot) OnElapsed(amount int, unit string) []string {
-	return b.currentHandler().OnElapsed(b, amount, unit)
-}
-
-func (b *Bot) currentHandler() bot_state.BotState {
-	handler, ok := b.handlers[b.setup.Current()]
-	if ok {
-		return handler
-	}
-	return bot_state.BaseState{}
+	return b.setup.CurrentHandler().OnElapsed(b, amount, unit)
 }
 
 // BotContext implementation
