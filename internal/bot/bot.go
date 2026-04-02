@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/xchwan/fsm/internal/bot_state"
 	"github.com/xchwan/fsm/internal/fsm"
 	"github.com/xchwan/fsm/internal/platform"
 )
@@ -18,8 +19,8 @@ type Question struct {
 type Bot struct {
 	platform *platform.Platform
 	machine  *fsm.Facade
-	states   map[stateID]*botState
-	handlers map[stateID]stateHandler
+	registry *bot_state.Registry
+	handlers map[bot_state.ID]stateHandler
 	quota    int
 
 	defaultReplies     []string
@@ -38,8 +39,7 @@ type Bot struct {
 func New(platform *platform.Platform, quota int) *Bot {
 	b := &Bot{
 		platform:           platform,
-		states:             make(map[stateID]*botState),
-		handlers:           make(map[stateID]stateHandler),
+		handlers:           make(map[bot_state.ID]stateHandler),
 		quota:              quota,
 		defaultReplies:     []string{"good to hear", "thank you", "How are you"},
 		interactingReplies: []string{"Hi hi😁", "I like your idea!"},
@@ -60,16 +60,33 @@ func New(platform *platform.Platform, quota int) *Bot {
 		},
 	}
 
-	registry := newStateRegistry(b)
-	for _, register := range []func(*stateRegistry){
-		registerNormalStates,
-		registerRecordStates,
-		registerKnowledgeStates,
+	b.registry = bot_state.Build(b, bot_state.Hooks{
+		ResetDefaultReplyIndex: func() {
+			b.defaultReplyIndex = 0
+		},
+		ResetInteractingReply: func() {
+			b.interactReplyIndex = 0
+		},
+		ResetRecordBuffer: func() {
+			b.recordBuffer = nil
+		},
+		ResetQuestioning: func() {
+			b.questionIndex = 0
+			b.scores = make(map[string]int)
+			b.elapsedSecs = 0
+		},
+		ResetThanksForJoining: func() {
+			b.elapsedSecs = 0
+		},
+	})
+	for _, register := range []func(map[bot_state.ID]stateHandler){
+		registerNormalHandlers,
+		registerRecordHandlers,
+		registerKnowledgeHandlers,
 	} {
-		register(registry)
+		register(b.handlers)
 	}
-
-	b.machine = fsm.NewFacade(b.state(stateDefaultConversation), registry.transitions...)
+	b.machine = fsm.NewFacade(b.state(bot_state.DefaultConversation), b.registry.Transitions()...)
 	b.machine.Start(nil)
 	b.refreshNormalMode()
 	return b
@@ -112,12 +129,12 @@ func (b *Bot) OnElapsed(amount int, unit string) []string {
 }
 
 func (b *Bot) enterKnowledgeKing() []string {
-	b.transition(stateQuestioning)
+	b.transition(bot_state.Questioning)
 	return append([]string{"🤖: KnowledgeKing is started!"}, b.askCurrentQuestion()...)
 }
 
 func (b *Bot) enterThanksForJoining() []string {
-	b.transition(stateThanksForJoining)
+	b.transition(bot_state.ThanksForJoining)
 
 	announcement := b.winnerAnnouncement()
 	if b.platform.Broadcast().ActiveSpeaker() == "" {
@@ -149,7 +166,7 @@ func (b *Bot) nextInteractingReply() string {
 }
 
 func (b *Bot) refreshNormalMode() {
-	b.machine.DispatchType(nil, fsm.EventType(eventPresenceChanged))
+	b.machine.DispatchType(nil, fsm.EventType(bot_state.PresenceChanged))
 }
 
 func (b *Bot) currentHandler() stateHandler {
@@ -167,10 +184,10 @@ func (b *Bot) resetToNormal() {
 	b.scores = make(map[string]int)
 	b.elapsedSecs = 0
 	if b.onlineCount() >= 10 {
-		b.transition(stateInteracting)
+		b.transition(bot_state.Interacting)
 		return
 	}
-	b.transition(stateDefaultConversation)
+	b.transition(bot_state.DefaultConversation)
 }
 
 func (b *Bot) consumeQuota(cost int) bool {
@@ -244,24 +261,24 @@ func (b *Bot) platformMemberIsAdmin(userID string) bool {
 	return ok && member.IsAdmin()
 }
 
-func (b *Bot) state(id stateID) *botState {
-	return b.states[id]
+func (b *Bot) state(id bot_state.ID) *bot_state.State {
+	return b.registry.State(id)
 }
 
-func (b *Bot) transition(id stateID) {
+func (b *Bot) transition(id bot_state.ID) {
 	b.machine.TransitionTo(nil, b.state(id))
 }
 
-func (b *Bot) isIn(id stateID) bool {
+func (b *Bot) isIn(id bot_state.ID) bool {
 	return b.machine.IsIn(b.state(id))
 }
 
-func (b *Bot) currentStateID() stateID {
-	current, _ := b.machine.Current().(*botState)
+func (b *Bot) currentStateID() bot_state.ID {
+	current, _ := b.machine.Current().(*bot_state.State)
 	if current == nil {
 		return ""
 	}
-	return current.id
+	return current.ID
 }
 
 func containsBot(tags []string) bool {

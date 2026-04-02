@@ -4,24 +4,15 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/xchwan/fsm/internal/guard"
+	"github.com/xchwan/fsm/internal/bot_state"
 )
 
 type defaultConversationHandler struct{ baseHandler }
 type interactingHandler struct{ baseHandler }
 
-func registerNormalStates(r *stateRegistry) {
-	r.addState(stateNormal, "", nil)
-	r.addState(stateDefaultConversation, stateNormal, func() {
-		r.bot.defaultReplyIndex = 0
-	})
-	r.addState(stateInteracting, stateNormal, func() {
-		r.bot.interactReplyIndex = 0
-	})
-	r.addHandler(stateDefaultConversation, defaultConversationHandler{})
-	r.addHandler(stateInteracting, interactingHandler{})
-	r.addTransition(stateDefaultConversation, eventPresenceChanged, stateInteracting, guard.OnlineAtLeastTen{})
-	r.addTransition(stateInteracting, eventPresenceChanged, stateDefaultConversation, guard.OnlineBelowTen{})
+func registerNormalHandlers(handlers map[bot_state.ID]stateHandler) {
+	handlers[bot_state.DefaultConversation] = defaultConversationHandler{}
+	handlers[bot_state.Interacting] = interactingHandler{}
 }
 
 func (h defaultConversationHandler) OnLogin(b *Bot, userID string) []string {
@@ -51,9 +42,9 @@ func (h defaultConversationHandler) OnMessage(b *Bot, authorID, content string, 
 	case content == "record" && b.consumeQuota(3):
 		b.recorderID = authorID
 		if b.platform.Broadcast().ActiveSpeaker() != "" {
-			b.transition(stateRecording)
+			b.transition(bot_state.Recording)
 		} else {
-			b.transition(stateRecordWaiting)
+			b.transition(bot_state.RecordWaiting)
 		}
 	}
 
@@ -93,9 +84,9 @@ func (h interactingHandler) OnMessage(b *Bot, authorID, content string, tags []s
 	case content == "record" && b.consumeQuota(3):
 		b.recorderID = authorID
 		if b.platform.Broadcast().ActiveSpeaker() != "" {
-			b.transition(stateRecording)
+			b.transition(bot_state.Recording)
 		} else {
-			b.transition(stateRecordWaiting)
+			b.transition(bot_state.RecordWaiting)
 		}
 	}
 

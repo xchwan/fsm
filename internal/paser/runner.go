@@ -26,7 +26,7 @@ type Runner struct {
 	writer   io.Writer
 	quota    int
 	time     string
-	handlers []event_handler.EventHandler
+	handlers event_handler.Registry
 
 	createdState *runnerState
 	runningState *runnerState
@@ -55,17 +55,16 @@ func (r *Runner) Apply(evt event.Event) error {
 		return fmt.Errorf("runner already ended")
 	}
 
-	for _, handler := range r.handlers {
-		if handler.CanHandle(evt) {
-			lines, err := handler.Handle(r, evt)
-			if err != nil {
-				return err
-			}
-			return r.writeLines(lines)
-		}
+	handler, ok := event_handler.Lookup(r.handlers, evt)
+	if !ok {
+		return fmt.Errorf("unsupported event type %T", evt)
 	}
 
-	return fmt.Errorf("unsupported event type %T", evt)
+	lines, err := handler.Handle(r, evt)
+	if err != nil {
+		return err
+	}
+	return r.writeLines(lines)
 }
 
 func (r *Runner) Run(events []event.Event) error {

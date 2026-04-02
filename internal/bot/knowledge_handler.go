@@ -1,22 +1,17 @@
 package bot
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/xchwan/fsm/internal/bot_state"
+)
 
 type questioningHandler struct{ baseHandler }
 type thanksForJoiningHandler struct{ baseHandler }
 
-func registerKnowledgeStates(r *stateRegistry) {
-	r.addState(stateKnowledge, "", nil)
-	r.addState(stateQuestioning, stateKnowledge, func() {
-		r.bot.questionIndex = 0
-		r.bot.scores = make(map[string]int)
-		r.bot.elapsedSecs = 0
-	})
-	r.addState(stateThanksForJoining, stateKnowledge, func() {
-		r.bot.elapsedSecs = 0
-	})
-	r.addHandler(stateQuestioning, questioningHandler{})
-	r.addHandler(stateThanksForJoining, thanksForJoiningHandler{})
+func registerKnowledgeHandlers(handlers map[bot_state.ID]stateHandler) {
+	handlers[bot_state.Questioning] = questioningHandler{}
+	handlers[bot_state.ThanksForJoining] = thanksForJoiningHandler{}
 }
 
 func (h questioningHandler) OnMessage(b *Bot, authorID, content string, tags []string) []string {
@@ -54,7 +49,7 @@ func (h thanksForJoiningHandler) OnMessage(b *Bot, authorID, content string, tag
 	lines := []string{formatChat(authorID, content, tags)}
 	if containsBot(tags) && content == "play again" && b.consumeQuota(5) {
 		lines = append(lines, "🤖: KnowledgeKing is gonna start again!")
-		b.transition(stateQuestioning)
+		b.transition(bot_state.Questioning)
 		lines = append(lines, b.askCurrentQuestion()...)
 	}
 	return lines

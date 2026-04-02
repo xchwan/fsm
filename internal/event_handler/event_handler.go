@@ -1,6 +1,10 @@
 package event_handler
 
-import "github.com/xchwan/fsm/internal/event"
+import (
+	"reflect"
+
+	"github.com/xchwan/fsm/internal/event"
+)
 
 type RunnerContext interface {
 	Start(time string, quota int)
@@ -18,21 +22,31 @@ type RunnerContext interface {
 }
 
 type EventHandler interface {
-	CanHandle(evt event.Event) bool
 	Handle(ctx RunnerContext, evt event.Event) ([]string, error)
 }
 
-func DefaultEventHandlers() []EventHandler {
-	return []EventHandler{
-		startedEventHandler{},
-		endEventHandler{},
-		loginEventHandler{},
-		logoutEventHandler{},
-		messageEventHandler{},
-		postEventHandler{},
-		elapsedEventHandler{},
-		goBroadcastingEventHandler{},
-		stopBroadcastingEventHandler{},
-		speakEventHandler{},
-	}
+type Registry map[reflect.Type]EventHandler
+
+func DefaultEventHandlers() Registry {
+	handlers := make(Registry)
+	register(handlers, event.Started{}, startedEventHandler{})
+	register(handlers, event.End{}, endEventHandler{})
+	register(handlers, event.Login{}, loginEventHandler{})
+	register(handlers, event.Logout{}, logoutEventHandler{})
+	register(handlers, event.Message{}, messageEventHandler{})
+	register(handlers, event.Post{}, postEventHandler{})
+	register(handlers, event.Elapsed{}, elapsedEventHandler{})
+	register(handlers, event.GoBroadcasting{}, goBroadcastingEventHandler{})
+	register(handlers, event.StopBroadcasting{}, stopBroadcastingEventHandler{})
+	register(handlers, event.Speak{}, speakEventHandler{})
+	return handlers
+}
+
+func Lookup(registry Registry, evt event.Event) (EventHandler, bool) {
+	handler, ok := registry[reflect.TypeOf(evt)]
+	return handler, ok
+}
+
+func register(registry Registry, sample event.Event, handler EventHandler) {
+	registry[reflect.TypeOf(sample)] = handler
 }

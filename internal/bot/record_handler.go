@@ -3,25 +3,16 @@ package bot
 import (
 	"fmt"
 
+	"github.com/xchwan/fsm/internal/bot_state"
 	"github.com/xchwan/fsm/internal/fsm"
-	"github.com/xchwan/fsm/internal/guard"
 )
 
 type recordWaitingHandler struct{ baseHandler }
 type recordingHandler struct{ baseHandler }
 
-func registerRecordStates(r *stateRegistry) {
-	r.addState(stateRecord, "", nil)
-	r.addState(stateRecordWaiting, stateRecord, func() {
-		r.bot.recordBuffer = nil
-	})
-	r.addState(stateRecording, stateRecord, func() {
-		r.bot.recordBuffer = nil
-	})
-	r.addHandler(stateRecordWaiting, recordWaitingHandler{})
-	r.addHandler(stateRecording, recordingHandler{})
-	r.addTransition(stateRecordWaiting, eventBroadcastStarted, stateRecording, guard.BroadcastActive{})
-	r.addTransition(stateRecording, eventBroadcastStopped, stateRecordWaiting, guard.Always{})
+func registerRecordHandlers(handlers map[bot_state.ID]stateHandler) {
+	handlers[bot_state.RecordWaiting] = recordWaitingHandler{}
+	handlers[bot_state.Recording] = recordingHandler{}
 }
 
 func (h recordWaitingHandler) OnLogout(b *Bot, userID string) []string {
@@ -41,7 +32,7 @@ func (h recordWaitingHandler) OnMessage(b *Bot, authorID, content string, tags [
 }
 
 func (h recordWaitingHandler) OnGoBroadcasting(b *Bot, speakerID string) []string {
-	b.machine.DispatchType(nil, fsm.EventType(eventBroadcastStarted))
+	b.machine.DispatchType(nil, fsm.EventType(bot_state.BroadcastStarted))
 	return []string{formatBroadcastStart(speakerID)}
 }
 
@@ -74,6 +65,6 @@ func (h recordingHandler) OnStopBroadcasting(b *Bot, speakerID string) []string 
 	if replay := b.recordReplay(); replay != "" {
 		lines = append(lines, fmt.Sprintf("🤖: [Record Replay] %s @%s", replay, b.recorderID))
 	}
-	b.machine.DispatchType(nil, fsm.EventType(eventBroadcastStopped))
+	b.machine.DispatchType(nil, fsm.EventType(bot_state.BroadcastStopped))
 	return lines
 }
