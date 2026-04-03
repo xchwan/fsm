@@ -23,13 +23,36 @@ type Runner struct {
 }
 
 func NewRunner(writer io.Writer) *Runner {
-	platform := platform.NewPlatform()
-	return &Runner{
-		platform: platform,
-		bot:      bot.New(platform, 0),
+	r := &Runner{
+		platform: platform.NewPlatform(),
 		writer:   writer,
 		handlers: event_handler.DefaultEventHandlers(),
 	}
+	r.bot = bot.New(r, 0)
+	return r
+}
+
+func (r *Runner) MemberIsAdmin(userID string) bool {
+	member, ok := r.platform.Member(userID)
+	return ok && member.IsAdmin()
+}
+
+func (r *Runner) BroadcastActive() bool {
+	return r.platform.Broadcast().ActiveSpeaker() != ""
+}
+
+func (r *Runner) OnlineMentions() []string {
+	mentions := []string{}
+	for _, member := range r.platform.MembersInLoginOrder() {
+		if member.IsLoggedIn() {
+			mentions = append(mentions, "@"+member.ID())
+		}
+	}
+	return mentions
+}
+
+func (r *Runner) OnlineCount() int {
+	return r.platform.LoggedInCount() + 1
 }
 
 func (r *Runner) Apply(evt event.Event) error {

@@ -8,19 +8,25 @@ import (
 	"github.com/xchwan/fsm/internal/bot_state/normal"
 	"github.com/xchwan/fsm/internal/bot_state/record"
 	"github.com/xchwan/fsm/internal/bot_state_setup"
-	"github.com/xchwan/fsm/internal/platform"
 )
 
 const BotID = "bot"
 
+type PlatformContext interface {
+	MemberIsAdmin(userID string) bool
+	BroadcastActive() bool
+	OnlineMentions() []string
+	OnlineCount() int
+}
+
 type Bot struct {
-	platform  *platform.Platform
+	platform  PlatformContext
 	setup     *bot_state_setup.Setup
 	stateData *bot_data.Data
 	quota     int
 }
 
-func New(platform *platform.Platform, quota int) *Bot {
+func New(platform PlatformContext, quota int) *Bot {
 	b := &Bot{
 		platform:  platform,
 		stateData: bot_data.NewData(),
@@ -115,8 +121,7 @@ func (b *Bot) OnElapsed(amount int, unit string) []string {
 // BotContext implementation
 
 func (b *Bot) PlatformMemberIsAdmin(userID string) bool {
-	member, ok := b.platform.Member(userID)
-	return ok && member.IsAdmin()
+	return b.platform.MemberIsAdmin(userID)
 }
 
 func (b *Bot) ConsumeQuota(cost int) bool {
@@ -128,17 +133,11 @@ func (b *Bot) ConsumeQuota(cost int) bool {
 }
 
 func (b *Bot) BroadcastActive() bool {
-	return b.platform.Broadcast().ActiveSpeaker() != ""
+	return b.platform.BroadcastActive()
 }
 
 func (b *Bot) OnlineMentions() []string {
-	mentions := []string{}
-	for _, member := range b.platform.MembersInLoginOrder() {
-		if member.IsLoggedIn() {
-			mentions = append(mentions, "@"+member.ID())
-		}
-	}
-	return mentions
+	return b.platform.OnlineMentions()
 }
 
 func (b *Bot) Transition(target *bot_state_setup.State) {
@@ -170,5 +169,5 @@ func (b *Bot) StartRecording(authorID string) {
 }
 
 func (b *Bot) OnlineCount() int {
-	return b.platform.LoggedInCount() + 1
+	return b.platform.OnlineCount()
 }
