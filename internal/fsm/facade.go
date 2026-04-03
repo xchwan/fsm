@@ -1,10 +1,10 @@
 package fsm
 
 type Facade struct {
-	builder *Builder
-	machine *StateMachine
-	initial State
-	started bool
+	transitions []Transition
+	machine     *StateMachine
+	initial     State
+	started     bool
 }
 
 type staticEvent EventType
@@ -21,21 +21,31 @@ func NewFacade(initial State, transitions ...Transition) *Facade {
 }
 
 func NewConfiguredFacade(configure func(*Facade) State) *Facade {
-	f := &Facade{builder: NewBuilder()}
+	f := &Facade{}
 	if configure != nil {
 		f.initial = configure(f)
 	}
-	f.machine = NewStateMachine(f.builder.Transitions(), f.initial)
-	f.builder = nil
+	f.machine = NewStateMachine(f.transitions, f.initial)
+	f.transitions = nil
 	return f
 }
 
 func (f *Facade) NewState(parent State, onEnter func()) *StateNode {
-	return f.builder.NewState(parent, onEnter)
+	return NewStateNode(parent, onEnter)
 }
 
 func (f *Facade) AddTransition(from State, event EventType, to State, guard func() bool) {
-	f.builder.AddTransition(from, event, to, guard)
+	f.transitions = append(f.transitions, Transition{
+		From:  from,
+		Event: event,
+		To:    to,
+		Guard: func(_ any) bool {
+			if guard == nil {
+				return true
+			}
+			return guard()
+		},
+	})
 }
 
 func (f *Facade) Start(ctx any) {
