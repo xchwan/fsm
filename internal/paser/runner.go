@@ -7,51 +7,33 @@ import (
 	"github.com/xchwan/fsm/internal/bot"
 	"github.com/xchwan/fsm/internal/event"
 	"github.com/xchwan/fsm/internal/event_handler"
-	"github.com/xchwan/fsm/internal/fsm"
 	"github.com/xchwan/fsm/internal/platform"
 )
-
-type runnerState struct {
-	parent fsm.State
-}
-
-func (s *runnerState) Parent() fsm.State { return s.parent }
-func (s *runnerState) Enter(_ any)       {}
-func (s *runnerState) Exit(_ any)        {}
 
 type Runner struct {
 	platform *platform.Platform
 	bot      *bot.Bot
-	machine  *fsm.Facade
 	writer   io.Writer
 	quota    int
 	time     string
 	handlers event_handler.Registry
 
-	createdState *runnerState
-	runningState *runnerState
-	endedState   *runnerState
+	started bool
+	ended   bool
 }
 
 func NewRunner(writer io.Writer) *Runner {
 	platform := platform.NewPlatform()
-	createdState := &runnerState{}
-	runningState := &runnerState{}
-	endedState := &runnerState{}
 	return &Runner{
-		platform:     platform,
-		bot:          bot.New(platform, 0),
-		machine:      fsm.NewFacade(createdState),
-		writer:       writer,
-		handlers:     event_handler.DefaultEventHandlers(),
-		createdState: createdState,
-		runningState: runningState,
-		endedState:   endedState,
+		platform: platform,
+		bot:      bot.New(platform, 0),
+		writer:   writer,
+		handlers: event_handler.DefaultEventHandlers(),
 	}
 }
 
 func (r *Runner) Apply(evt event.Event) error {
-	if r.machine.IsIn(r.endedState) {
+	if r.ended {
 		return fmt.Errorf("runner already ended")
 	}
 
@@ -81,18 +63,18 @@ func (r *Runner) LoggedInCount() int {
 }
 
 func (r *Runner) Start(time string, quota int) {
-	r.machine.TransitionTo(nil, r.runningState)
+	r.started = true
 	r.time = time
 	r.quota = quota
 	r.bot.SetQuota(quota)
 }
 
 func (r *Runner) End() {
-	r.machine.TransitionTo(nil, r.endedState)
+	r.ended = true
 }
 
 func (r *Runner) EnsureStarted() error {
-	if !r.machine.IsIn(r.runningState) {
+	if !r.started {
 		return fmt.Errorf("runner is not started")
 	}
 	return nil

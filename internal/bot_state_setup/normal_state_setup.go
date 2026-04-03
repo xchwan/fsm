@@ -1,7 +1,7 @@
 package bot_state_setup
 
 import (
-	"github.com/xchwan/fsm/internal/guard"
+	"github.com/xchwan/fsm/internal/bot_guard"
 )
 
 type NormalEnterActions struct {
@@ -29,16 +29,16 @@ func (s *normalStateSetup) Initial() *State {
 	return s.State(NormalDefaultConversationState)
 }
 
-func (s *normalStateSetup) Register(r *Registrar, ctx guard.GuardContext) {
+func (s *normalStateSetup) Register(r *Registrar, ctx bot_guard.GuardContext) {
 	root := r.NewState(nil, nil)
 	s.setRoot(root)
 	s.set(NormalDefaultConversationState, r.NewState(root, s.actions.ResetDefaultReplyIndex))
 	s.set(NormalInteractingState, r.NewState(root, s.actions.ResetInteractingReply))
 
 	r.AddTransition(s.State(NormalDefaultConversationState), PresenceChanged, s.State(NormalInteractingState), func() bool {
-		return guard.OnlineAtLeastTen{}.Allow(ctx)
+		return bot_guard.OnlineAtLeastTen{}.Allow(ctx)
 	})
 	r.AddTransition(s.State(NormalInteractingState), PresenceChanged, s.State(NormalDefaultConversationState), func() bool {
-		return guard.OnlineBelowTen{}.Allow(ctx)
+		return bot_guard.OnlineBelowTen{}.Allow(ctx)
 	})
 }

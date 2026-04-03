@@ -1,4 +1,4 @@
-package guard
+package bot_guard
 
 type OnlineBelowTen struct{}
 

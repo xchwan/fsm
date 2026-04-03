@@ -6,7 +6,7 @@ import (
 
 	"github.com/xchwan/fsm/internal/bot_state"
 	"github.com/xchwan/fsm/internal/fsm"
-	"github.com/xchwan/fsm/internal/guard"
+	"github.com/xchwan/fsm/internal/bot_guard"
 )
 
 // Re-export core types so group setups within this package don't need to import bot_state.
@@ -54,7 +54,7 @@ type BotStateSetup interface {
 	StateGroup
 	Name() string
 	Initial() *State
-	Register(r *Registrar, ctx guard.GuardContext)
+	Register(r *Registrar, ctx bot_guard.GuardContext)
 }
 
 type StateGroup interface {
@@ -107,10 +107,10 @@ type Setup struct {
 	lookup         map[string]StateGroup
 	facade         *fsm.Facade
 	handlers       map[*State]BotState
-	ctx            guard.GuardContext
+	ctx            bot_guard.GuardContext
 }
 
-func Build(ctx guard.GuardContext, initial BotStateSetup, rest ...BotStateSetup) *Setup {
+func Build(ctx bot_guard.GuardContext, initial BotStateSetup, rest ...BotStateSetup) *Setup {
 	botStateSetups := append([]BotStateSetup{initial}, rest...)
 	setup := &Setup{
 		botStateSetups: botStateSetups,
