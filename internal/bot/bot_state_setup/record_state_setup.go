@@ -1,7 +1,7 @@
 package bot_state_setup
 
 import (
-	"github.com/xchwan/fsm/internal/bot_guard"
+	"github.com/xchwan/fsm/internal/bot/bot_guard"
 )
 
 type RecordEnterActions struct {

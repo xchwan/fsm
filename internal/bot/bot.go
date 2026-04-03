@@ -3,11 +3,11 @@ package bot
 import (
 	"fmt"
 
-	"github.com/xchwan/fsm/internal/bot_data"
-	"github.com/xchwan/fsm/internal/bot_state/knowledge_king"
-	"github.com/xchwan/fsm/internal/bot_state/normal"
-	"github.com/xchwan/fsm/internal/bot_state/record"
-	"github.com/xchwan/fsm/internal/bot_state_setup"
+	"github.com/xchwan/fsm/internal/bot/bot_data"
+	"github.com/xchwan/fsm/internal/bot/bot_state/knowledge_king"
+	"github.com/xchwan/fsm/internal/bot/bot_state/normal"
+	"github.com/xchwan/fsm/internal/bot/bot_state/record"
+	"github.com/xchwan/fsm/internal/bot/bot_state_setup"
 )
 
 const BotID = "bot"

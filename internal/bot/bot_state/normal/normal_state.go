@@ -1,9 +1,9 @@
 package normal
 
 import (
-	"github.com/xchwan/fsm/internal/bot_data"
-	"github.com/xchwan/fsm/internal/bot_state"
-	"github.com/xchwan/fsm/internal/bot_state_setup"
+	"github.com/xchwan/fsm/internal/bot/bot_data"
+	"github.com/xchwan/fsm/internal/bot/bot_state"
+	"github.com/xchwan/fsm/internal/bot/bot_state_setup"
 )
 
 type normalState struct {

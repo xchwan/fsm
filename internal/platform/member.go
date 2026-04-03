@@ -1,57 +1,20 @@
 package platform
 
-import (
-	"errors"
-
-	"github.com/xchwan/fsm/internal/fsm"
-)
+import "errors"
 
 var (
 	ErrAlreadyLoggedIn  = errors.New("member already logged in")
 	ErrAlreadyLoggedOut = errors.New("member already logged out")
 )
 
-const (
-	eventLogin  fsm.EventType = "login"
-	eventLogout fsm.EventType = "logout"
-)
-
-type memberState struct {
-	name   string
-	parent fsm.State
-}
-
-func (s *memberState) Parent() fsm.State {
-	return s.parent
-}
-
-func (s *memberState) Enter(_ any) {}
-
-func (s *memberState) Exit(_ any) {}
-
 type Member struct {
-	id        string
-	isAdmin   bool
-	loggedOut *memberState
-	loggedIn  *memberState
-	machine   *fsm.Facade
+	id       string
+	isAdmin  bool
+	loggedIn bool
 }
 
 func NewMember(id string, isAdmin bool) *Member {
-	loggedOut := &memberState{name: "logged_out"}
-	loggedIn := &memberState{name: "logged_in"}
-
-	return &Member{
-		id:        id,
-		isAdmin:   isAdmin,
-		loggedOut: loggedOut,
-		loggedIn:  loggedIn,
-		machine: fsm.NewFacade(
-			loggedOut,
-			fsm.Transition{From: loggedOut, Event: eventLogin, To: loggedIn},
-			fsm.Transition{From: loggedIn, Event: eventLogout, To: loggedOut},
-		),
-	}
+	return &Member{id: id, isAdmin: isAdmin}
 }
 
 func (m *Member) ID() string {
@@ -63,23 +26,21 @@ func (m *Member) IsAdmin() bool {
 }
 
 func (m *Member) Login() error {
-	if m.IsLoggedIn() {
+	if m.loggedIn {
 		return ErrAlreadyLoggedIn
 	}
-
-	m.machine.DispatchType(nil, eventLogin)
+	m.loggedIn = true
 	return nil
 }
 
 func (m *Member) Logout() error {
-	if !m.IsLoggedIn() {
+	if !m.loggedIn {
 		return ErrAlreadyLoggedOut
 	}
-
-	m.machine.DispatchType(nil, eventLogout)
+	m.loggedIn = false
 	return nil
 }
 
 func (m *Member) IsLoggedIn() bool {
-	return m.machine.Current() == m.loggedIn
+	return m.loggedIn
 }

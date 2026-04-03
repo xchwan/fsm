@@ -3,8 +3,8 @@ package normal
 import (
 	"fmt"
 
-	"github.com/xchwan/fsm/internal/bot_data"
-	"github.com/xchwan/fsm/internal/bot_state"
+	"github.com/xchwan/fsm/internal/bot/bot_data"
+	"github.com/xchwan/fsm/internal/bot/bot_state"
 )
 
 type defaultConversationState struct{ normalState }

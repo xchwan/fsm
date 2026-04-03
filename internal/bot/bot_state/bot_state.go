@@ -1,7 +1,7 @@
 package bot_state
 
 import (
-	"github.com/xchwan/fsm/internal/bot_data"
+	"github.com/xchwan/fsm/internal/bot/bot_data"
 	"github.com/xchwan/fsm/internal/fsm"
 )
 

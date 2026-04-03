@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/xchwan/fsm/internal/bot_state"
+	"github.com/xchwan/fsm/internal/bot/bot_state"
 	"github.com/xchwan/fsm/internal/fsm"
-	"github.com/xchwan/fsm/internal/bot_guard"
+	"github.com/xchwan/fsm/internal/bot/bot_guard"
 )
 
 // Re-export core types so group setups within this package don't need to import bot_state.
