@@ -37,6 +37,7 @@ const (
 // work with bot_state_setup types only and never import the fsm package.
 type Registrar struct {
 	facade *fsm.Facade
+	ctx    bot_guard.GuardContext
 }
 
 func (r *Registrar) NewState(parent *State, onEnter func()) *State {
@@ -54,7 +55,7 @@ type BotStateSetup interface {
 	StateGroup
 	Name() string
 	Initial() *State
-	Register(r *Registrar, ctx bot_guard.GuardContext)
+	Register(r *Registrar)
 }
 
 type StateGroup interface {
@@ -122,9 +123,9 @@ func Build(ctx bot_guard.GuardContext, initial BotStateSetup, rest ...BotStateSe
 		setup.lookup[botStateSetup.Name()] = botStateSetup
 	}
 	setup.facade = fsm.NewConfiguredFacade(func(f *fsm.Facade) fsm.State {
-		r := &Registrar{facade: f}
+		r := &Registrar{facade: f, ctx: ctx}
 		for _, botStateSetup := range setup.botStateSetups {
-			botStateSetup.Register(r, ctx)
+			botStateSetup.Register(r)
 		}
 		return initial.Initial()
 	})

@@ -1,8 +1,5 @@
 package bot_state_setup
 
-import (
-	"github.com/xchwan/fsm/internal/bot/bot_guard"
-)
 
 type KnowledgeKingEnterActions struct {
 	ResetQuestioning      func()
@@ -32,7 +29,7 @@ func (s *knowledgeKingStateSetup) Initial() *State {
 }
 
 // Register has no transitions; knowledge state changes are driven by explicit TransitionTo calls.
-func (s *knowledgeKingStateSetup) Register(r *Registrar, _ bot_guard.GuardContext) {
+func (s *knowledgeKingStateSetup) Register(r *Registrar) {
 	root := r.NewState(nil, nil)
 	s.setRoot(root)
 	s.set(KnowledgeKingQuestioningState, r.NewState(root, s.actions.ResetQuestioning))

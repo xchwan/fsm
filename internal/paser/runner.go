@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/xchwan/fsm/internal/bot"
 	"github.com/xchwan/fsm/internal/event"
 	"github.com/xchwan/fsm/internal/event_handler"
 	"github.com/xchwan/fsm/internal/platform"
@@ -12,7 +11,6 @@ import (
 
 type Runner struct {
 	platform *platform.Platform
-	bot      *bot.Bot
 	writer   io.Writer
 	quota    int
 	time     string
@@ -23,36 +21,11 @@ type Runner struct {
 }
 
 func NewRunner(writer io.Writer) *Runner {
-	r := &Runner{
+	return &Runner{
 		platform: platform.NewPlatform(),
 		writer:   writer,
 		handlers: event_handler.DefaultEventHandlers(),
 	}
-	r.bot = bot.New(r, 0)
-	return r
-}
-
-func (r *Runner) MemberIsAdmin(userID string) bool {
-	member, ok := r.platform.Member(userID)
-	return ok && member.IsAdmin()
-}
-
-func (r *Runner) BroadcastActive() bool {
-	return r.platform.Broadcast().ActiveSpeaker() != ""
-}
-
-func (r *Runner) OnlineMentions() []string {
-	mentions := []string{}
-	for _, member := range r.platform.MembersInLoginOrder() {
-		if member.IsLoggedIn() {
-			mentions = append(mentions, "@"+member.ID())
-		}
-	}
-	return mentions
-}
-
-func (r *Runner) OnlineCount() int {
-	return r.platform.LoggedInCount() + 1
 }
 
 func (r *Runner) Apply(evt event.Event) error {
@@ -81,15 +54,11 @@ func (r *Runner) Run(events []event.Event) error {
 	return nil
 }
 
-func (r *Runner) LoggedInCount() int {
-	return r.platform.LoggedInCount()
-}
-
 func (r *Runner) Start(time string, quota int) {
 	r.started = true
 	r.time = time
 	r.quota = quota
-	r.bot.SetQuota(quota)
+	r.platform.SetQuota(quota)
 }
 
 func (r *Runner) End() {
@@ -104,64 +73,39 @@ func (r *Runner) EnsureStarted() error {
 }
 
 func (r *Runner) EnsureMember(userID string, isAdmin bool) error {
-	if _, exists := r.platform.Member(userID); exists {
-		return nil
-	}
-	_, err := r.platform.AddMember(userID, isAdmin)
-	return err
+	return r.platform.EnsureMember(userID, isAdmin)
 }
 
 func (r *Runner) Login(userID string) ([]string, error) {
-	if err := r.platform.Login(userID); err != nil {
-		return nil, err
-	}
-	return r.bot.OnLogin(userID), nil
+	return r.platform.Login(userID)
 }
 
 func (r *Runner) Logout(userID string) ([]string, error) {
-	if err := r.platform.Logout(userID); err != nil {
-		return nil, err
-	}
-	return r.bot.OnLogout(userID), nil
+	return r.platform.Logout(userID)
 }
 
 func (r *Runner) SendMessage(authorID, content string, tags []string) ([]string, error) {
-	if err := r.platform.ChatRoom().SendMessage(authorID, content, tags); err != nil {
-		return nil, err
-	}
-	return r.bot.OnMessage(authorID, content, tags), nil
+	return r.platform.SendMessage(authorID, content, tags)
 }
 
 func (r *Runner) CreatePost(id, authorID, title, content string, tags []string) ([]string, error) {
-	if err := r.platform.Forum().CreatePost(id, authorID, title, content, tags); err != nil {
-		return nil, err
-	}
-	return r.bot.OnPost(id, authorID, title, content, tags), nil
+	return r.platform.CreatePost(id, authorID, title, content, tags)
 }
 
 func (r *Runner) Elapsed(amount int, unit string) ([]string, error) {
-	return r.bot.OnElapsed(amount, unit), nil
+	return r.platform.Elapsed(amount, unit)
 }
 
 func (r *Runner) GoBroadcasting(speakerID string) ([]string, error) {
-	if err := r.platform.Broadcast().GoBroadcasting(speakerID); err != nil {
-		return nil, err
-	}
-	return r.bot.OnGoBroadcasting(speakerID), nil
+	return r.platform.GoBroadcasting(speakerID)
 }
 
 func (r *Runner) StopBroadcasting(speakerID string) ([]string, error) {
-	if err := r.platform.Broadcast().StopBroadcasting(speakerID); err != nil {
-		return nil, err
-	}
-	return r.bot.OnStopBroadcasting(speakerID), nil
+	return r.platform.StopBroadcasting(speakerID)
 }
 
 func (r *Runner) Speak(speakerID, content string) ([]string, error) {
-	if err := r.platform.Broadcast().Speak(speakerID, content); err != nil {
-		return nil, err
-	}
-	return r.bot.OnSpeak(speakerID, content), nil
+	return r.platform.Speak(speakerID, content)
 }
 
 func (r *Runner) writeLines(lines []string) error {

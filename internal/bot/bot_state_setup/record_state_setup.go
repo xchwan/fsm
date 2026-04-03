@@ -31,14 +31,14 @@ func (s *recordStateSetup) Initial() *State {
 	return s.State(RecordWaitingState)
 }
 
-func (s *recordStateSetup) Register(r *Registrar, ctx bot_guard.GuardContext) {
+func (s *recordStateSetup) Register(r *Registrar) {
 	root := r.NewState(nil, nil)
 	s.setRoot(root)
 	s.set(RecordWaitingState, r.NewState(root, s.actions.ResetBuffer))
 	s.set(RecordRecordingState, r.NewState(root, s.actions.ResetBuffer))
 
 	r.AddTransition(s.State(RecordWaitingState), BroadcastStarted, s.State(RecordRecordingState), func() bool {
-		return bot_guard.BroadcastActive{}.Allow(ctx)
+		return bot_guard.BroadcastActive{}.Allow(r.ctx)
 	})
 	r.AddTransition(s.State(RecordRecordingState), BroadcastStopped, s.State(RecordWaitingState), nil)
 }
