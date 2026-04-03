@@ -41,3 +41,4 @@ coverage.txt
 # === Claude Code ===
 .claude/
 memory/
+CLAUDE.md
