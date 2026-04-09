@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/xchwan/fsm/internal/bot/bot_guard"
 	"github.com/xchwan/fsm/internal/bot/bot_state"
 	"github.com/xchwan/fsm/internal/fsm"
-	"github.com/xchwan/fsm/internal/bot/bot_guard"
 )
 
 // Re-export core types so group setups within this package don't need to import bot_state.
@@ -37,7 +37,6 @@ const (
 // work with bot_state_setup types only and never import the fsm package.
 type Registrar struct {
 	facade *fsm.Facade
-	ctx    bot_guard.GuardContext
 }
 
 func (r *Registrar) NewState(parent *State, onEnter func()) *State {
@@ -47,7 +46,7 @@ func (r *Registrar) NewState(parent *State, onEnter func()) *State {
 	return r.facade.NewState(parent, onEnter)
 }
 
-func (r *Registrar) AddTransition(from *State, event EventType, to *State, guard func() bool) {
+func (r *Registrar) AddTransition(from *State, event EventType, to *State, guard fsm.Guard) {
 	r.facade.AddTransition(from, fsm.EventType(event), to, guard)
 }
 
@@ -108,10 +107,10 @@ type Setup struct {
 	lookup         map[string]StateGroup
 	facade         *fsm.Facade
 	handlers       map[*State]BotState
-	ctx            bot_guard.GuardContext
+	ctx            any
 }
 
-func Build(ctx bot_guard.GuardContext, initial BotStateSetup, rest ...BotStateSetup) *Setup {
+func Build(ctx any, initial BotStateSetup, rest ...BotStateSetup) *Setup {
 	botStateSetups := append([]BotStateSetup{initial}, rest...)
 	setup := &Setup{
 		botStateSetups: botStateSetups,
@@ -123,7 +122,7 @@ func Build(ctx bot_guard.GuardContext, initial BotStateSetup, rest ...BotStateSe
 		setup.lookup[botStateSetup.Name()] = botStateSetup
 	}
 	setup.facade = fsm.NewConfiguredFacade(func(f *fsm.Facade) fsm.State {
-		r := &Registrar{facade: f, ctx: ctx}
+		r := &Registrar{facade: f}
 		for _, botStateSetup := range setup.botStateSetups {
 			botStateSetup.Register(r)
 		}
@@ -145,15 +144,15 @@ func (s *Setup) CurrentHandler() BotState {
 }
 
 func (s *Setup) Start() {
-	s.facade.Start(nil)
+	s.facade.Start(s.ctx)
 }
 
 func (s *Setup) Dispatch(eventType EventType) {
-	s.facade.DispatchType(nil, fsm.EventType(eventType))
+	s.facade.DispatchType(s.ctx, fsm.EventType(eventType))
 }
 
 func (s *Setup) TransitionTo(target *State) {
-	s.facade.TransitionTo(nil, target)
+	s.facade.TransitionTo(s.ctx, target)
 }
 
 func (s *Setup) Current() *State {
@@ -178,7 +177,7 @@ func (s *Setup) ResetToNormal() {
 			r.CleanupForNormal()
 		}
 	}
-	if s.ctx.OnlineCount() >= 10 {
+	if (bot_guard.OnlineAtLeastTen{}).Allow(s.ctx) {
 		s.TransitionTo(s.State(NormalGroup, NormalInteractingState))
 		return
 	}

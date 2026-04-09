@@ -1,7 +1,9 @@
 package bot_guard
 
+type broadcastChecker interface{ BroadcastActive() bool }
+
 type BroadcastActive struct{}
 
-func (BroadcastActive) Allow(ctx GuardContext) bool {
-	return ctx.BroadcastActive()
+func (BroadcastActive) Allow(ctx any) bool {
+	return ctx.(broadcastChecker).BroadcastActive()
 }

@@ -35,10 +35,6 @@ func (s *normalStateSetup) Register(r *Registrar) {
 	s.set(NormalDefaultConversationState, r.NewState(root, s.actions.ResetDefaultReplyIndex))
 	s.set(NormalInteractingState, r.NewState(root, s.actions.ResetInteractingReply))
 
-	r.AddTransition(s.State(NormalDefaultConversationState), PresenceChanged, s.State(NormalInteractingState), func() bool {
-		return bot_guard.OnlineAtLeastTen{}.Allow(r.ctx)
-	})
-	r.AddTransition(s.State(NormalInteractingState), PresenceChanged, s.State(NormalDefaultConversationState), func() bool {
-		return bot_guard.OnlineBelowTen{}.Allow(r.ctx)
-	})
+	r.AddTransition(s.State(NormalDefaultConversationState), PresenceChanged, s.State(NormalInteractingState), bot_guard.OnlineAtLeastTen{})
+	r.AddTransition(s.State(NormalInteractingState), PresenceChanged, s.State(NormalDefaultConversationState), bot_guard.OnlineBelowTen{})
 }

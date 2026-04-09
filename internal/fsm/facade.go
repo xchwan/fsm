@@ -34,17 +34,12 @@ func (f *Facade) NewState(parent State, onEnter func()) *StateNode {
 	return NewStateNode(parent, onEnter)
 }
 
-func (f *Facade) AddTransition(from State, event EventType, to State, guard func() bool) {
+func (f *Facade) AddTransition(from State, event EventType, to State, guard Guard) {
 	f.transitions = append(f.transitions, Transition{
 		From:  from,
 		Event: event,
 		To:    to,
-		Guard: func(_ any) bool {
-			if guard == nil {
-				return true
-			}
-			return guard()
-		},
+		Guard: guard,
 	})
 }
 

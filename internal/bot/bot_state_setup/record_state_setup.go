@@ -37,9 +37,7 @@ func (s *recordStateSetup) Register(r *Registrar) {
 	s.set(RecordWaitingState, r.NewState(root, s.actions.ResetBuffer))
 	s.set(RecordRecordingState, r.NewState(root, s.actions.ResetBuffer))
 
-	r.AddTransition(s.State(RecordWaitingState), BroadcastStarted, s.State(RecordRecordingState), func() bool {
-		return bot_guard.BroadcastActive{}.Allow(r.ctx)
-	})
+	r.AddTransition(s.State(RecordWaitingState), BroadcastStarted, s.State(RecordRecordingState), bot_guard.BroadcastActive{})
 	r.AddTransition(s.State(RecordRecordingState), BroadcastStopped, s.State(RecordWaitingState), nil)
 }
 

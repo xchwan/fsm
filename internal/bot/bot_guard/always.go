@@ -2,6 +2,6 @@ package bot_guard
 
 type Always struct{}
 
-func (Always) Allow(_ GuardContext) bool {
+func (Always) Allow(_ any) bool {
 	return true
 }

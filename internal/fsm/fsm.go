@@ -42,7 +42,7 @@ func (sm *StateMachine) Dispatch(ctx any, e Event) {
 
 		if ts, ok := sm.transitions[s][e.Type()]; ok {
 			for _, t := range ts {
-				if t.Guard == nil || t.Guard(ctx) {
+				if t.Guard == nil || t.Guard.Allow(ctx) {
 					sm.transition(ctx, t.To)
 					return
 				}
